@@ -1493,7 +1493,7 @@ public sealed class TpvGauge {
       <Button x:Name="EditButton" AutomationProperties.Name="Edit layout" Content="Edit layout" Height="27"/>
       <Button x:Name="LockButton" AutomationProperties.Name="Lock positions" ToolTip="Unlocked: drag the menu button or a part's grip to move it. Locked: nothing moves by accident" Content="Lock positions" Height="27"/>
       <Button x:Name="ResetLayoutButton" AutomationProperties.Name="Reset layout" Content="Reset layout" Height="27"/>
-      <TextBlock Text="Edit layout: drag blocks between parts, double-click a block for a full row, right-click a gauge or graph to put two on one line, drag the braking banner to place it (- / + on it = size), edges resize, title bars move and snap. Esc = done." FontSize="10" Foreground="#9DBBFF" TextWrapping="Wrap" Margin="2,6,0,0"/>
+      <TextBlock Text="Edit layout: drag blocks between parts, drag the corner of a block (or - / +) = its size, x = remove it, double-click a block for a full row, right-click a gauge or graph to put two on one line, drag the braking banner to place it (- / + on it = size), edges resize, title bars move and snap. Esc = done." FontSize="10" Foreground="#9DBBFF" TextWrapping="Wrap" Margin="2,6,0,0"/>
       </StackPanel>
       <StackPanel x:Name="TabRider" Visibility="Collapsed">
       <DockPanel Margin="2,0,0,4">
@@ -2028,6 +2028,8 @@ public sealed class TpvGauge {
         if ($e.kind -eq 'block') {
             $e.part.panel.EndDrag()
             Update-PanelVisibility
+        } elseif ($e.kind -eq 'stretch') {
+            $e.part.panel.EndStretch()
         } else {
             $e.part.width = [math]::Round($e.part.window.ActualWidth)
             $e.part.height = [math]::Round($e.part.window.ActualHeight)
@@ -2083,7 +2085,7 @@ public sealed class TpvGauge {
         $editButton.Content = $(if ($st.move) { 'Finish editing' } else { 'Edit layout' })
         Update-PanelVisibility
         Update-DataOpacity
-        if ($st.move) { $ui.RiderText.Text = 'EDIT: - / + on a block = its size | double-click = full row | right-click = 2 per line | Esc' } else { Show-BrakeScore }
+        if ($st.move) { $ui.RiderText.Text = 'EDIT: drag the corner of a block or - / + = its size | x = remove | double-click = full row | right-click = 2 per line | Esc' } else { Show-BrakeScore }
         Show-AlertPreview $st.move
     }
 
@@ -2754,40 +2756,225 @@ public sealed class TpvGauge {
         Save-WidgetSettings
     }
 
-    # Each grip sits at the top right corner of its part and only shows while the mouse is over that part
-    # (the parts let clicks through, so the cursor position is checked instead), or over the grip itself.
+    # On every part, while the mouse is over it: a + button (add an item to that part) and, on parts 2 and 3,
+    # the grip that moves it. The parts let clicks through, so the cursor position is checked instead.
+    function Get-PartHwnd($Part) { if ($Part.id -eq 0) { return $st.hwnd } return $Part.hwnd }
+    function Test-Near($C, [int]$X, [int]$Y) { return ($C.X -ge $X - 6 -and $C.X -lt $X + 30 -and $C.Y -ge $Y - 6 -and $C.Y -lt $Y + 30) }
     function Update-PartGrips {
         $c = New-Object TpvNative+POINT
         [void][TpvNative]::GetCursorPos([ref]$c)
         $now = Get-Date
         foreach ($part in $parts) {
-            if ($part.id -eq 0 -or -not $part.grip) { continue }
-            if (-not $part.active -or $st.partsLocked) {
-                if ($part.grip.IsVisible) { $part.grip.Hide() }
-                $part.gripAt = ''
+            if (-not $part.plus) { continue }
+            if (-not $part.active -or $st.hidden) {
+                if ($part.grip -and $part.grip.IsVisible) { $part.grip.Hide() }
+                if ($part.plus.IsVisible) { $part.plus.Hide() }
+                $part.gripAt = ''; $part.plusAt = ''
                 continue
             }
-            $r = Get-WindowBounds $part.hwnd
-            # Just above the corner, so it covers nothing; inside it when the part touches the top of the screen.
-            $gy = $r.Top - 26
-            if ($gy -lt [Windows.Forms.Screen]::FromHandle($part.hwnd).Bounds.Top) { $gy = $r.Top + 3 }
-            $gx = $r.Right - 26
-            $overPart = $c.X -ge $r.Left -and $c.X -lt $r.Right -and $c.Y -ge $r.Top -and $c.Y -lt $r.Bottom
-            $overGrip = $c.X -ge $gx - 6 -and $c.X -lt $gx + 30 -and $c.Y -ge $gy - 6 -and $c.Y -lt $gy + 30
-            if ($overPart -or $overGrip -or ($st.partDrag -and $st.partDrag.part.id -eq $part.id)) { $part.gripSeen = $now }
-            # Stays a moment after the mouse leaves, so it can be reached from the part.
+            $r = Get-WindowBounds (Get-PartHwnd $part)
+            # Just above the corner, so they cover nothing; inside it when the part touches the top of the screen.
+            $above = ($r.Top - 26) -ge [Windows.Forms.Screen]::FromHandle((Get-PartHwnd $part)).Bounds.Top
+            if ($part.id -eq 0) {
+                # Part 1 already has the menu button inside its corner.
+                if ($above) { $px = $r.Right - 26; $py = $r.Top - 26 } else { $px = $r.Right - 55; $py = $r.Top + 3 }
+                $gx = $null; $gy = $null
+            } else {
+                $gx = $r.Right - 26
+                $gy = $(if ($above) { $r.Top - 26 } else { $r.Top + 3 })
+                $px = $gx - 28; $py = $gy
+            }
+            $over = $c.X -ge $r.Left -and $c.X -lt $r.Right -and $c.Y -ge $r.Top -and $c.Y -lt $r.Bottom
+            $over = $over -or (Test-Near $c $px $py) -or ($null -ne $gx -and (Test-Near $c $gx $gy))
+            if ($over -or ($st.partDrag -and $st.partDrag.part.id -eq $part.id) -or ($st.pickerPart -and $st.pickerPart.id -eq $part.id)) { $part.gripSeen = $now }
+            # Stays a moment after the mouse leaves, so the buttons can be reached from the part.
             $show = $part.gripSeen -and ($now - $part.gripSeen).TotalSeconds -lt 1.0
-            if (-not $show) {
-                if ($part.grip.IsVisible) { $part.grip.Hide() }
-                continue
-            }
-            if (-not $part.grip.IsVisible) { $part.grip.Show(); $part.gripAt = '' }
-            $at = "$gx,$gy"
-            if ($at -ne $part.gripAt) {
-                $part.gripAt = $at
-                [void][TpvNative]::SetWindowPos($part.gripHwnd, [IntPtr](-1), $gx, $gy, 0, 0, 0x0011)
+            if ($show) {
+                if (-not $part.plus.IsVisible) { $part.plus.Show(); $part.plusAt = '' }
+                if ("$px,$py" -ne $part.plusAt) { $part.plusAt = "$px,$py"; [void][TpvNative]::SetWindowPos($part.plusHwnd, [IntPtr](-1), $px, $py, 0, 0, 0x0011) }
+            } elseif ($part.plus.IsVisible) { $part.plus.Hide() }
+            if ($part.grip) {
+                if ($show -and -not $st.partsLocked) {
+                    if (-not $part.grip.IsVisible) { $part.grip.Show(); $part.gripAt = '' }
+                    if ("$gx,$gy" -ne $part.gripAt) { $part.gripAt = "$gx,$gy"; [void][TpvNative]::SetWindowPos($part.gripHwnd, [IntPtr](-1), $gx, $gy, 0, 0, 0x0011) }
+                } elseif ($part.grip.IsVisible) { $part.grip.Hide() }
             }
         }
+        # The list closes once the mouse has been away from it and from its + for a moment.
+        if ($st.pickerPart) {
+            $pr = Get-WindowBounds $st.pickerHwnd
+            $onList = $c.X -ge $pr.Left - 8 -and $c.X -lt $pr.Right + 8 -and $c.Y -ge $pr.Top - 8 -and $c.Y -lt $pr.Bottom + 8
+            $pb = Get-WindowBounds $st.pickerPart.plusHwnd
+            if ($onList -or (Test-Near $c $pb.Left $pb.Top)) { $st.pickerSeen = $now }
+            elseif (($now - $st.pickerSeen).TotalSeconds -gt 1.2) { Hide-AddPicker }
+        }
+    }
+
+    # ---- + : add an item to a part ----
+    [xml]$plusXaml = @"
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Add to part" Width="24" Height="24"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        Topmost="True" ShowInTaskbar="False" ShowActivated="False" ResizeMode="NoResize">
+  <Button x:Name="PlusButton" Content="+" FontFamily="Segoe UI" FontWeight="Bold" FontSize="18" Foreground="#FFFFFF" Cursor="Hand" Padding="0,-3,0,0">
+    <Button.Template>
+      <ControlTemplate TargetType="Button">
+        <Border x:Name="Bg" Background="#D9289A4A" CornerRadius="5">
+          <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bg" Property="Background" Value="#3CC46A"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate>
+    </Button.Template>
+  </Button>
+</Window>
+"@
+    foreach ($part in $parts) {
+        $plusWindow = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $plusXaml))
+        $plusWindow.Title = "Add to part $($part.id + 1)"
+        $plusButton = $plusWindow.FindName('PlusButton')
+        $plusButton.Tag = $part.id
+        $plusButton.ToolTip = "Add an item to part $($part.id + 1)"
+        [Windows.Automation.AutomationProperties]::SetName($plusButton, "Add an item to part $($part.id + 1)")
+        $part.plus = $plusWindow
+        $part.plusHwnd = (New-Object Windows.Interop.WindowInteropHelper($plusWindow)).EnsureHandle()
+        Set-ToolWindow $part.plusHwnd
+        $part.plusAt = ''
+        $plusButton.add_Click({
+            $part = $parts[[int]$args[0].Tag]
+            if ($st.pickerPart -and $st.pickerPart.id -eq $part.id) { Hide-AddPicker } else { Show-AddPicker $part }
+        })
+    }
+
+    [xml]$pickerXaml = @"
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Add an item" Width="268" SizeToContent="Height" MaxHeight="520"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        Topmost="True" ShowInTaskbar="False" ShowActivated="False" ResizeMode="NoResize"
+        FontFamily="Segoe UI" Foreground="#FFFFFF">
+  <Window.Resources>
+    <Style TargetType="Button">
+      <Setter Property="Foreground" Value="#FFFFFF"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Margin" Value="2"/>
+      <Setter Property="Height" Value="26"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Bg" Background="#1C3490" CornerRadius="5" Padding="8,0">
+              <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bg" Property="Background" Value="#3F66F5"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </Window.Resources>
+  <Border Background="#F20E1F5C" CornerRadius="9" BorderBrush="#9D4F76F5" BorderThickness="1.5" Padding="8,7,8,8">
+    <DockPanel>
+      <TextBlock x:Name="PickTitle" DockPanel.Dock="Top" FontSize="12" FontWeight="Bold" Foreground="#FFD34D" Margin="2,0,0,4"/>
+      <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="PickList"/></ScrollViewer>
+    </DockPanel>
+  </Border>
+</Window>
+"@
+    $picker = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $pickerXaml))
+    $st.pickerHwnd = (New-Object Windows.Interop.WindowInteropHelper($picker)).EnsureHandle()
+    Set-ToolWindow $st.pickerHwnd
+    $st.pickerPart = $null
+    $st.pickerSeen = Get-Date
+    $pickList = $picker.FindName('PickList')
+    $blockKeys = @($blockItems | ForEach-Object { $_[0] })
+
+    # The items that are blocks and are not shown yet, by menu group.
+    function Show-AddPicker($Part) {
+        $pickList.Children.Clear()
+        $picker.FindName('PickTitle').Text = "ADD TO PART $($Part.id + 1)"
+        $groupGrid = $null; $lastGroup = ''; $count = 0
+        foreach ($item in $displayItems) {
+            if ($blockKeys -notcontains $item.key -or $st.display[$item.key]) { continue }
+            if ($item.group -ne $lastGroup) {
+                $lastGroup = $item.group
+                $title = New-Object Windows.Controls.TextBlock
+                $title.Text = $item.group; $title.FontSize = 10; $title.FontWeight = 'Bold'
+                $title.Foreground = [Windows.Media.BrushConverter]::new().ConvertFromString('#9DBBFF')
+                $title.Margin = [Windows.Thickness]::new(2, 6, 0, 1)
+                [void]$pickList.Children.Add($title)
+                $groupGrid = New-Object Windows.Controls.Primitives.UniformGrid
+                $groupGrid.Columns = 2
+                [void]$pickList.Children.Add($groupGrid)
+            }
+            $button = New-Object Windows.Controls.Button
+            $button.Content = '+  ' + $item.label
+            $button.Tag = $item.key
+            $button.add_Click({
+                $target = $st.pickerPart
+                Hide-AddPicker
+                if ($target) { Add-DisplayItem ([string]$args[0].Tag) $target }
+            })
+            [void]$groupGrid.Children.Add($button)
+            $count++
+        }
+        if ($count -eq 0) {
+            $none = New-Object Windows.Controls.TextBlock
+            $none.Text = 'Everything is already shown.'; $none.Margin = [Windows.Thickness]::new(2, 4, 0, 2); $none.FontSize = 12
+            [void]$pickList.Children.Add($none)
+        }
+        $st.pickerPart = $Part
+        $st.pickerSeen = Get-Date
+        $picker.Show()
+        $picker.UpdateLayout()
+        # Under the + button, kept on the screen.
+        $pb = Get-WindowBounds $Part.plusHwnd
+        $w = [int]($picker.ActualWidth * $st.dpi); $h = [int]($picker.ActualHeight * $st.dpi)
+        $area = [Windows.Forms.Screen]::FromHandle($Part.plusHwnd).WorkingArea
+        $x = [math]::Max([int]$area.Left, [math]::Min([int]($area.Right - $w), [int]($pb.Right - $w)))
+        $y = $pb.Bottom + 4
+        if ($y + $h -gt $area.Bottom) { $y = [math]::Max([int]$area.Top, [int]($pb.Top - $h - 4)) }
+        [void][TpvNative]::SetWindowPos($st.pickerHwnd, [IntPtr](-1), $x, $y, 0, 0, 0x0011)
+    }
+
+    function Hide-AddPicker {
+        $st.pickerPart = $null
+        if ($picker.IsVisible) { $picker.Hide() }
+    }
+
+    # The menu's tick boxes follow items added or removed on the widget itself.
+    function Sync-DisplayChecks {
+        $st.applyingProfile = $true
+        try {
+            foreach ($grid in $displayList.Children) {
+                if ($grid -isnot [Windows.Controls.Primitives.UniformGrid]) { continue }
+                foreach ($box in $grid.Children) { $box.IsChecked = [bool]$st.display[[string]$box.Tag] }
+            }
+        } finally { $st.applyingProfile = $false }
+    }
+
+    function Add-DisplayItem([string]$Key, $Part) {
+        if (-not $Key) { return }
+        $st.display[$Key] = $true
+        # Wherever the block was kept, it now goes to this part.
+        foreach ($owner in $parts) {
+            if ($owner.id -ne $Part.id -and @($owner.panel.GetOrder()) -contains $Key) { $owner.panel.MoveBlockTo($Key, $Part.panel) }
+        }
+        Sync-DisplayChecks
+        Set-DisplayLayout
+        Save-WidgetSettings
+    }
+
+    function Remove-DisplayItem([string]$Key) {
+        if (-not $Key) { return }
+        $st.display[$Key] = $false
+        foreach ($one in $parts) { $one.panel.HideBadge() }
+        Sync-DisplayChecks
+        Set-DisplayLayout
+        Save-WidgetSettings
     }
     $st.partDrag = $null   # no part being dragged
     $st.partsLocked = $false
@@ -2983,9 +3170,14 @@ public sealed class TpvGauge {
                     Save-WidgetPosition
                 }
                 Save-WidgetSettings
+            } elseif ($part.panel.BeginStretch($args[1].GetPosition($part.panel))) {
+                # The corner handle of the block under the mouse: stretch or shrink it.
+                $st.edit = @{ kind = 'stretch'; part = $part; source = $part }
+                [void]$part.window.CaptureMouse()
             } elseif (($badgeHit = $part.panel.HitBadge($args[1].GetPosition($part.panel))) -ne 0) {
-                # The size badge of the block under the mouse.
-                if ($part.panel.StepBadge($badgeHit)) { Save-WidgetSettings }
+                # The size badge of the block under the mouse: - / + its size, x removes it.
+                if ($badgeHit -eq 8) { Remove-DisplayItem $part.panel.BadgeKey }
+                elseif ($part.panel.StepBadge($badgeHit)) { Save-WidgetSettings }
             } elseif ($args[1].ClickCount -eq 2) {
                 if ($part.panel.ToggleFullAt($args[1].GetPosition($part.panel))) { Save-WidgetSettings }
             } elseif ($part.panel.BeginDrag($args[1].GetPosition($part.panel))) {
@@ -3015,10 +3207,15 @@ public sealed class TpvGauge {
                     { $_ -in 'TR', 'BL' } { [Windows.Input.Cursors]::SizeNESW; break }
                     default { [Windows.Input.Cursors]::SizeAll }
                 }
+                if (-not $zone -and $part.panel.HitStretch($args[1].GetPosition($part.panel))) { $part.window.Cursor = [Windows.Input.Cursors]::SizeNWSE }
                 return
             }
             $c = Get-MouseScreen
             $e = $st.edit
+            if ($e.kind -eq 'stretch') {
+                $e.part.panel.StretchTo($e.part.panel.PointFromScreen($c))
+                return
+            }
             if ($e.kind -eq 'block') {
                 # The block follows the cursor into whichever part it is over.
                 $over = Get-PartAt $c

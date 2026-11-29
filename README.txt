@@ -1,4 +1,4 @@
-﻿TPV Widget 2.4 - overlay for TrainingPeaks Virtual
+﻿TPV Widget 2.5 - overlay for TrainingPeaks Virtual
 ===================================================
 English | Svenska | Français
 
@@ -27,8 +27,10 @@ Use
   Minimal) keeps its own displayed items, layout and position; changes are saved in the selected one.
 - Moving: drag ☰ to move part 1, and the ✥ grip that appears above the corner of part 2 or 3 when the mouse is over it, no
   menu needed. ☰ > LAYOUT > Lock positions hides the grips so nothing moves by accident.
-- Edit layout: drag blocks, - / + badge on the block under the mouse = size of that block only
-  (50 to 300 %, click the % = back to 100 %), double-click = full row, right-click a gauge or graph = two on one line,
+- Adding: a green + appears above the corner of each part when the mouse is over it: it lists the
+  items not shown yet, click one to add it to that part.
+- Edit layout: drag blocks, drag the ◢ corner of the block under the mouse, or its - / + badge = size of that block only
+  (50 to 300 %, click the % = back to 100 %), x = remove it, double-click = full row, right-click a gauge or graph = two on one line,
   braking banner = drag to place it, - / + buttons on it = size, edges = resize. Esc when done.
 - Shortcuts: Ctrl+Alt+F8 layout | Ctrl+Alt+F9 show/hide | Ctrl+Alt+F10 quit.
 - WIND gauge: you seen from above, heading up; the arrows blow from where the wind comes from.
@@ -96,8 +98,10 @@ Användning
   Stream, Minimal) har egna visade delar, layout och position; ändringar sparas i den valda profilen.
 - Flytta: dra ☰ för att flytta del 1, och greppet ✥ som visas ovanför hörnet på del 2 eller 3 när musen är över den, för att flytta
   den delen, utan meny. ☰ > LAYOUT > Lock positions döljer greppen så att inget flyttas av misstag.
-- Edit layout: dra blocken, märket - / + på blocket under musen = storlek på just det blocket
-  (50 till 300 %, klick på % = tillbaka till 100 %), dubbelklick = hel rad, högerklick på en mätare eller graf = två på samma
+- Lägga till: ett grönt + visas ovanför hörnet på varje del när musen är över den: det listar delarna
+  som inte visas än, klicka på en för att lägga till den i den delen.
+- Edit layout: dra blocken, dra hörnet ◢ på blocket under musen, eller märket - / + = storlek på just det blocket
+  (50 till 300 %, klick på % = tillbaka till 100 %), x = ta bort det, dubbelklick = hel rad, högerklick på en mätare eller graf = två på samma
   rad, bromsbanner = dra för att placera den, knapparna - / + på den = storlek, kanterna = ändra
   storlek. Esc när du är klar.
 - Kortkommandon: Ctrl+Alt+F8 layout | Ctrl+Alt+F9 visa/dölj | Ctrl+Alt+F10 avsluta.
@@ -172,8 +176,10 @@ Utilisation
 - Déplacer : glissez ☰ pour déplacer la partie 1, et la poignée ✥ qui apparaît au-dessus du coin de la partie 2 ou 3 au survol de la souris,
   pour déplacer cette partie, sans passer par le menu. ☰ > LAYOUT > Lock positions masque les poignées
   pour que rien ne bouge par erreur.
-- Edit layout : glisser les blocs, badge - / + sur le bloc sous la souris = taille de ce bloc seul
-  (50 à 300 %, clic sur le % = retour à 100 %), double-clic = ligne entière, clic droit sur une jauge ou un
+- Ajouter : un + vert apparaît au-dessus du coin de chaque partie au survol de la souris : il liste
+  les éléments pas encore affichés, un clic en ajoute un à cette partie.
+- Edit layout : glisser les blocs, tirer le coin ◢ du bloc sous la souris, ou son badge - / + = taille de ce bloc seul
+  (50 à 300 %, clic sur le % = retour à 100 %), x = le retirer, double-clic = ligne entière, clic droit sur une jauge ou un
   graphique = deux sur la même ligne, bandeau de freinage = glisser pour le placer, boutons - / +
   dessus = taille, bords = redimensionner. Échap pour terminer.
 - Raccourcis : Ctrl+Alt+F8 mise en page | Ctrl+Alt+F9 afficher/masquer | Ctrl+Alt+F10 quitter.

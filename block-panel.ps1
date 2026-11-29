@@ -50,32 +50,52 @@ public sealed class TpvBlockPanel : Panel {
     public double Zoom { get; private set; }
     public int Columns { get; private set; }
 
-    const double BadgeWidth = 112, BadgeHeight = 28;
+    const double BadgeWidth = 142, BadgeHeight = 28;
+    // Badge columns: minus, size, plus, remove.
+    static readonly double[] BadgeColumns = { 30, 48, 30, 34 };
     readonly Border badge;
     readonly TextBlock badgeLabel;
     Block badgeBlock;
+    // Corner handle of the block under the mouse: drag it to stretch or shrink that block.
+    readonly Border stretch;
+    const double StretchSize = 20;
+    Block stretchBlock;
+    Point stretchStart;
+    Size stretchSlot;
+    double stretchGrow;
 
     public TpvBlockPanel() {
         Zoom = 1; Columns = 1;
-        // Shown in Edit layout on the block under the mouse: - smaller, the size (click = 100 %), + larger.
+        // Shown in Edit layout on the block under the mouse: - smaller, the size (click = 100 %), + larger, x remove.
         Grid inside = new Grid();
-        for (int i = 0; i < 3; i++) inside.ColumnDefinitions.Add(new ColumnDefinition());
-        string[] texts = { "\u2212", "100 %", "+" };
-        for (int i = 0; i < 3; i++) {
-            TextBlock text = new TextBlock { Text = texts[i], Foreground = Brushes.White, FontWeight = FontWeights.Bold, FontSize = i == 1 ? 12 : 18, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        foreach (double width in BadgeColumns) inside.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(width) });
+        Border remove = new Border { Background = new SolidColorBrush(Color.FromArgb(0xFF, 0xD9, 0x3A, 0x30)), CornerRadius = new CornerRadius(0, 4.5, 4.5, 0) };
+        Grid.SetColumn(remove, 3);
+        inside.Children.Add(remove);
+        string[] texts = { "\u2212", "100 %", "+", "\u2715" };
+        for (int i = 0; i < 4; i++) {
+            TextBlock text = new TextBlock { Text = texts[i], Foreground = Brushes.White, FontWeight = FontWeights.Bold, FontSize = i == 1 ? 12 : i == 3 ? 14 : 18, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(text, i);
             inside.Children.Add(text);
         }
-        badgeLabel = (TextBlock)inside.Children[1];
+        badgeLabel = (TextBlock)inside.Children[2];
         badge = new Border {
             Child = inside, Background = new SolidColorBrush(Color.FromArgb(0xEE, 0x1D, 0x3A, 0x9E)), BorderBrush = Brushes.White,
             BorderThickness = new Thickness(1.5), CornerRadius = new CornerRadius(6), Visibility = Visibility.Collapsed, IsHitTestVisible = false
         };
         Panel.SetZIndex(badge, 5);
         Children.Add(badge);
+        stretch = new Border {
+            Width = StretchSize, Height = StretchSize, Background = new SolidColorBrush(Color.FromArgb(0xEE, 0x1D, 0x3A, 0x9E)), BorderBrush = Brushes.White,
+            BorderThickness = new Thickness(1.5), CornerRadius = new CornerRadius(4, 0, 4, 0), Visibility = Visibility.Collapsed, IsHitTestVisible = false,
+            Child = new TextBlock { Text = "\u25E2", Foreground = Brushes.White, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(1, -1, 0, 0) }
+        };
+        Panel.SetZIndex(stretch, 5);
+        Children.Add(stretch);
     }
 
     public void ShowBadgeAt(Point p) {
+        if (stretchBlock != null) return;
         Block hit = dragging == null ? Visible().FirstOrDefault(b => b.Slot.Contains(p)) : null;
         if (hit == badgeBlock) return;
         badgeBlock = hit;
@@ -90,6 +110,7 @@ public sealed class TpvBlockPanel : Panel {
 
     void UpdateBadge() {
         badge.Visibility = badgeBlock == null ? Visibility.Collapsed : Visibility.Visible;
+        stretch.Visibility = badge.Visibility;
         if (badgeBlock != null) badgeLabel.Text = Math.Round(badgeBlock.Grow * 100).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " %";
         InvalidateArrange();
     }
@@ -100,16 +121,58 @@ public sealed class TpvBlockPanel : Panel {
         return new Rect(Math.Max(slot.Left + 2, slot.Right - BadgeWidth - 4), slot.Top + 4, BadgeWidth, BadgeHeight);
     }
 
-    // -1 on the minus, 1 on the plus, 9 on the size (back to 100 %), 0 outside the badge.
+    // -1 on the minus, 1 on the plus, 9 on the size (back to 100 %), 8 on the cross (remove), 0 outside the badge.
     public int HitBadge(Point p) {
         Rect r = BadgeRect();
         if (r.IsEmpty || !r.Contains(p)) return 0;
-        double x = (p.X - r.Left) / r.Width;
-        return x < 0.34 ? -1 : x > 0.66 ? 1 : 9;
+        double x = p.X - r.Left;
+        if (x < BadgeColumns[0]) return -1;
+        if (x < BadgeColumns[0] + BadgeColumns[1]) return 9;
+        if (x < BadgeColumns[0] + BadgeColumns[1] + BadgeColumns[2]) return 1;
+        return 8;
     }
 
+    Rect StretchRect() {
+        if (badgeBlock == null) return Rect.Empty;
+        Rect slot = badgeBlock.Slot;
+        return new Rect(slot.Right - StretchSize - 1, slot.Bottom - StretchSize - 1, StretchSize, StretchSize);
+    }
+
+    public bool HitStretch(Point p) {
+        Rect r = StretchRect();
+        if (r.IsEmpty) return false;
+        r.Inflate(4, 4);
+        return r.Contains(p);
+    }
+
+    // Stretching: the size follows the corner, from the block's size when the drag started.
+    public bool BeginStretch(Point p) {
+        if (!HitStretch(p)) return false;
+        stretchBlock = badgeBlock;
+        stretchStart = p;
+        stretchSlot = badgeBlock.Slot.Size;
+        stretchGrow = badgeBlock.Grow;
+        return true;
+    }
+
+    public void StretchTo(Point p) {
+        if (stretchBlock == null || stretchSlot.Width <= 1 || stretchSlot.Height <= 1) return;
+        double fx = (stretchSlot.Width + p.X - stretchStart.X) / stretchSlot.Width;
+        double fy = (stretchSlot.Height + p.Y - stretchStart.Y) / stretchSlot.Height;
+        double grow = Math.Max(0.5, Math.Min(3, Math.Round(stretchGrow * (fx + fy) / 2 * 20) / 20));
+        if (Math.Abs(grow - stretchBlock.Grow) < 0.001) return;
+        stretchBlock.Grow = grow;
+        UpdateBadge();
+        Refresh();
+    }
+
+    public void EndStretch() { stretchBlock = null; }
+
+    // The block the badge is on.
+    public string BadgeKey { get { return badgeBlock == null ? null : badgeBlock.Key; } }
+
     public bool StepBadge(int direction) {
-        if (badgeBlock == null || direction == 0) return false;
+        if (badgeBlock == null || direction == 0 || direction == 8) return false;
         badgeBlock.Grow = direction == 9 ? 1 : Math.Max(0.5, Math.Min(3, Math.Round((badgeBlock.Grow + 0.1 * direction) * 10) / 10));
         UpdateBadge();
         Refresh();
@@ -418,6 +481,7 @@ public sealed class TpvBlockPanel : Panel {
         if (dirty || size != solved) Solve(size);
         foreach (Block b in Visible()) b.Element.Measure(new Size(b.Slot.Width / (b.Scale * b.Grow), b.Slot.Height / (b.Scale * b.Grow)));
         badge.Measure(new Size(BadgeWidth, BadgeHeight));
+        stretch.Measure(new Size(StretchSize, StretchSize));
         return size;
     }
 
@@ -434,6 +498,8 @@ public sealed class TpvBlockPanel : Panel {
         }
         Rect badgeRect = BadgeRect();
         badge.Arrange(badgeRect.IsEmpty ? new Rect(0, 0, 0, 0) : badgeRect);
+        Rect stretchRect = StretchRect();
+        stretch.Arrange(stretchRect.IsEmpty ? new Rect(0, 0, 0, 0) : stretchRect);
         return final;
     }
 
