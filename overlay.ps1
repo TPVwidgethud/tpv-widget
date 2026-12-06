@@ -261,6 +261,22 @@ public static class TpvNative {
               <TextBlock Text="BEST EFFORTS" Style="{StaticResource TileLabel}"/>
               <Viewbox Grid.Column="1" StretchDirection="DownOnly" HorizontalAlignment="Right"><TextBlock x:Name="BestsText" Text="--" Style="{StaticResource RowValue}"/></Viewbox>
             </Grid></Border>
+            <Border x:Name="Best30Block" Style="{StaticResource Tile}" Padding="9,3"><Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="70"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+              <Grid.RowDefinitions><RowDefinition Height="22"/><RowDefinition Height="24"/><RowDefinition Height="24"/><RowDefinition Height="24"/><RowDefinition Height="24"/><RowDefinition Height="24"/></Grid.RowDefinitions>
+              <TextBlock Grid.ColumnSpan="2" Text="30-DAY BESTS" Style="{StaticResource TileLabel}" VerticalAlignment="Center"/>
+              <TextBlock x:Name="Best30Note" Grid.ColumnSpan="2" Text="" FontSize="11" Foreground="#9DBBFF" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+              <TextBlock Grid.Row="1" Text="5 S" Style="{StaticResource TileLabel}" VerticalAlignment="Center"/>
+              <Viewbox Grid.Row="1" Grid.Column="1" StretchDirection="DownOnly" HorizontalAlignment="Right"><TextBlock x:Name="Best30Text1" Text="--" Style="{StaticResource RowValue}"/></Viewbox>
+              <TextBlock Grid.Row="2" Text="30 S" Style="{StaticResource TileLabel}" VerticalAlignment="Center"/>
+              <Viewbox Grid.Row="2" Grid.Column="1" StretchDirection="DownOnly" HorizontalAlignment="Right"><TextBlock x:Name="Best30Text2" Text="--" Style="{StaticResource RowValue}"/></Viewbox>
+              <TextBlock Grid.Row="3" Text="1 MIN" Style="{StaticResource TileLabel}" VerticalAlignment="Center"/>
+              <Viewbox Grid.Row="3" Grid.Column="1" StretchDirection="DownOnly" HorizontalAlignment="Right"><TextBlock x:Name="Best30Text3" Text="--" Style="{StaticResource RowValue}"/></Viewbox>
+              <TextBlock Grid.Row="4" Text="5 MIN" Style="{StaticResource TileLabel}" VerticalAlignment="Center"/>
+              <Viewbox Grid.Row="4" Grid.Column="1" StretchDirection="DownOnly" HorizontalAlignment="Right"><TextBlock x:Name="Best30Text4" Text="--" Style="{StaticResource RowValue}"/></Viewbox>
+              <TextBlock Grid.Row="5" Text="20 MIN" Style="{StaticResource TileLabel}" VerticalAlignment="Center"/>
+              <Viewbox Grid.Row="5" Grid.Column="1" StretchDirection="DownOnly" HorizontalAlignment="Right"><TextBlock x:Name="Best30Text5" Text="--" Style="{StaticResource RowValue}"/></Viewbox>
+            </Grid></Border>
             <Border x:Name="ClimbBlock" Style="{StaticResource Tile}" Padding="9,3"><Grid x:Name="ClimbRow" Height="28">
               <Grid.ColumnDefinitions><ColumnDefinition Width="96"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
               <TextBlock Text="NEXT CLIMB" Style="{StaticResource TileLabel}"/>
@@ -395,7 +411,7 @@ public static class TpvNative {
     $app.ShutdownMode = 'OnExplicitShutdown'
     $window = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
     $ui = @{}
-    foreach ($n in 'Panel','WbalChartBlock','PowerChartBlock','RouteChartBlock','WbalChartText','PowerChartText','RouteChartText','RouteChartTitle','WbalChartHost','PowerChartHost','RouteChartHost','BlockHost','SegmentBlock','BestsBlock','ClimbBlock','KeyBlock','CoachBlock','MissedBlock','RiderText','BrakeText','BrakeFill','DraftText','DraftFill','ScoreText','ScoreDetail','WbalText','WbalHint','WbalFill','AheadText','BehindText','ClimbText','KeyLabel','KeyText','WbalSection','ScoreSection','IntensityTile','WkgTile','KjTile','WbalMinTile','IntensityText','WkgText','KjText','WbalMinText','WdropTile','WdropText','WbalGaugeBlock','WbalGaugeHost','PowerDialBlock','PowerDialHost','DraftDialBlock','DraftDialHost','WindDialBlock','WindDialHost','SegmentRow','SegmentLabel','SegmentText','BestsRow','BestsText','ViTile','CoastTile','ViText','CoastText','ZonesSection','ZonesText','Zone1','Zone2','Zone3','Zone4','Zone5','Zone6','Zone7','Power30Tile','VamTile','DraftTile','BrakeTile','AheadTile','BehindTile','Power30Text','VamText','ClimbRow','KeyRow','CoachRow','MissedRow','CoachText','MissedText','AttackBlock','AttackText','GroupsBlock','GroupAheadText','GroupBehindText','PullBlock','PullText','TeamBlock','TeamText','MusicBlock','MusicText','MusicButtons','MusicPrev','MusicPlay','MusicNext') { $ui[$n] = $window.FindName($n) }
+    foreach ($n in 'Panel','WbalChartBlock','PowerChartBlock','RouteChartBlock','WbalChartText','PowerChartText','RouteChartText','RouteChartTitle','WbalChartHost','PowerChartHost','RouteChartHost','BlockHost','SegmentBlock','BestsBlock','ClimbBlock','KeyBlock','CoachBlock','MissedBlock','RiderText','BrakeText','BrakeFill','DraftText','DraftFill','ScoreText','ScoreDetail','WbalText','WbalHint','WbalFill','AheadText','BehindText','ClimbText','KeyLabel','KeyText','WbalSection','ScoreSection','IntensityTile','WkgTile','KjTile','WbalMinTile','IntensityText','WkgText','KjText','WbalMinText','WdropTile','WdropText','WbalGaugeBlock','WbalGaugeHost','PowerDialBlock','PowerDialHost','DraftDialBlock','DraftDialHost','WindDialBlock','WindDialHost','SegmentRow','SegmentLabel','SegmentText','BestsRow','BestsText','Best30Block','Best30Note','Best30Text1','Best30Text2','Best30Text3','Best30Text4','Best30Text5','ViTile','CoastTile','ViText','CoastText','ZonesSection','ZonesText','Zone1','Zone2','Zone3','Zone4','Zone5','Zone6','Zone7','Power30Tile','VamTile','DraftTile','BrakeTile','AheadTile','BehindTile','Power30Text','VamText','ClimbRow','KeyRow','CoachRow','MissedRow','CoachText','MissedText','AttackBlock','AttackText','GroupsBlock','GroupAheadText','GroupBehindText','PullBlock','PullText','TeamBlock','TeamText','MusicBlock','MusicText','MusicButtons','MusicPrev','MusicPlay','MusicNext') { $ui[$n] = $window.FindName($n) }
     $brakeScale = $ui.BrakeFill.RenderTransform
     $draftScale = $ui.DraftFill.RenderTransform
     $wbalScale = $ui.WbalFill.RenderTransform
@@ -475,6 +491,8 @@ public sealed class TpvGauge {
     . (Join-Path $PSScriptRoot 'route-locator.ps1')
     . (Join-Path $PSScriptRoot 'wbal-gauge.ps1')
     . (Join-Path $PSScriptRoot 'dial-gauges.ps1')
+    . (Join-Path $PSScriptRoot 'phone-server.ps1')
+    . (Join-Path $PSScriptRoot 'power-bests.ps1')
     $powerDial = New-Object TpvPowerDial
     $draftDial = New-Object TpvDraftBrakeDial
     $windDial = New-Object TpvWindDial
@@ -498,7 +516,7 @@ public sealed class TpvGauge {
         @('intensity', 'IntensityTile', 1), @('wkg', 'WkgTile', 1), @('kjftp', 'KjTile', 1), @('wbalmin', 'WbalMinTile', 1), @('wdrop', 'WdropTile', 1),
         @('vi', 'ViTile', 1), @('coast', 'CoastTile', 1), @('zones', 'ZonesSection', 2),
         @('draft', 'DraftTile', 1), @('brake', 'BrakeTile', 1), @('ahead', 'AheadTile', 1), @('behind', 'BehindTile', 1),
-        @('segment', 'SegmentBlock', 2), @('bests', 'BestsBlock', 2), @('climb', 'ClimbBlock', 2), @('key', 'KeyBlock', 2),
+        @('segment', 'SegmentBlock', 2), @('bests', 'BestsBlock', 2), @('best30', 'Best30Block', 2), @('climb', 'ClimbBlock', 2), @('key', 'KeyBlock', 2),
         @('coach', 'CoachBlock', 2), @('missed', 'MissedBlock', 2), @('score', 'ScoreSection', 2),
         @('wbalchart', 'WbalChartBlock', 2), @('powerchart', 'PowerChartBlock', 2), @('routechart', 'RouteChartBlock', 2),
         @('attack', 'AttackBlock', 2), @('groups', 'GroupsBlock', 2), @('pull', 'PullBlock', 2), @('team', 'TeamBlock', 2),
@@ -679,6 +697,32 @@ public sealed class TpvGauge {
     }
 
     # The chosen spot is kept relative to the game window, so it follows the game when it moves.
+    [xml]$partyXaml = @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Widget record" AutomationProperties.Name="Widget record" Width="900" Height="480"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        Topmost="True" ShowInTaskbar="False" ShowActivated="False" ResizeMode="NoResize" FontFamily="Segoe UI">
+  <Grid x:Name="PartyGrid">
+    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,0,40">
+      <StackPanel.Effect><DropShadowEffect Color="#000000" BlurRadius="16" ShadowDepth="0" Opacity="1"/></StackPanel.Effect>
+      <TextBlock Text="NEW 30-DAY BEST" FontSize="50" FontWeight="Black" Foreground="#FFD54A" HorizontalAlignment="Center"/>
+      <TextBlock x:Name="PartyLines" Text="" FontSize="36" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center" TextAlignment="Center"/>
+    </StackPanel>
+  </Grid>
+</Window>
+'@
+    $party = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $partyXaml))
+    $partyLines = $party.FindName('PartyLines')
+    $confetti = New-Object TpvConfetti
+    [void]$party.FindName('PartyGrid').Children.Insert(0, $confetti)
+    $st.partyHwnd = [IntPtr]::Zero
+    $party.add_SourceInitialized({
+        $st.partyHwnd = (New-Object Windows.Interop.WindowInteropHelper($party)).Handle
+        $style = 0x20 -bor 0x80 -bor 0x80000 -bor 0x8000000 -bor [int64][TpvNative]::GetWindowLongPtr($st.partyHwnd, -20)
+        [void][TpvNative]::SetWindowLongPtr($st.partyHwnd, -20, [IntPtr]$style)
+    })
+
     function Set-AlertPlacement {
         if ($st.alertHwnd -eq [IntPtr]::Zero) { return }
         $alert.UpdateLayout()
@@ -755,6 +799,7 @@ public sealed class TpvGauge {
                 $ui.CoachText.Foreground = $coachDefaultBrush
                 $ui.MissedText.Text = '--'
                 Set-AlertText ''
+                $st.coachBanner = ''
                 return
             }
             $time = ((Get-Date) - $coachEpoch).TotalSeconds
@@ -772,7 +817,8 @@ public sealed class TpvGauge {
                 $ui.CoachText.Text = 'too fast  |  ' + $ui.CoachText.Text
                 $ui.CoachText.Foreground = $alertFastBrush
             }
-            Set-AlertText (Format-CoachBanner $flag)
+            $st.coachBanner = Format-CoachBanner $flag
+            Set-AlertText $st.coachBanner
             if (((Get-Date) - $st.coachSaved).TotalSeconds -ge 60) {
                 Save-CoachLibrary $st.coach $coachPath
                 $st.coachSaved = Get-Date
@@ -812,8 +858,8 @@ public sealed class TpvGauge {
             $st.roadVersion = $roads.Version
             $st.routeKey = $null
             $st.roadPast = [int][math]::Ceiling($routeChart.Ahead * 0.1 / 50) + 1
-            if ($st.display['routechart']) { $routeChart.SetProfile($roads.Gradients($st.roadPast, $st.roadPast + [int][math]::Ceiling($routeChart.Ahead / 50) + 2), 0, 50) }
-            if ($st.display['climb']) {
+            if (($st.display['routechart'] -or $st.phoneOn)) { $routeChart.SetProfile($roads.Gradients($st.roadPast, $st.roadPast + [int][math]::Ceiling($routeChart.Ahead / 50) + 2), 0, 50) }
+            if ($st.display['climb'] -or $st.phoneOn) {
                 $ahead = $roads.AheadSlopes(401)
                 $known = @{}
                 for ($i = 0; $i -lt $ahead.Length; $i++) {
@@ -895,23 +941,23 @@ public sealed class TpvGauge {
         $size = $(if ($gaps) { [int]$gaps.size } elseif ($near) { @($near | Where-Object { $_ -and $_.timeGap -is [ValueType] -and [math]::Abs([double]$_.timeGap) -le 2000 }).Count } else { 1 })
 
         if ($d.draft -is [ValueType]) { Update-Pull $st.tactics ([double]$d.draft) $speed $size $Now }
-        if ($st.display['pull']) {
+        if ($st.display['pull'] -or $st.phoneOn) {
             $ui.PullText.Text = Format-Pull $st.tactics $size
             $ui.PullText.Foreground = $(if ($size -ge 2 -and $st.tactics.pull -ge 60) { $alertHardBrush } elseif ($size -ge 2 -and $st.tactics.pull -ge 30) { $wbalOrange } else { $valueWhite })
         }
 
         # Attacks are only shown in their own block.
-        if ($near -and $st.display['attack']) {
+        if ($near -and ($st.display['attack'] -or $st.phoneOn)) {
             $attack = Find-Attack $st.tactics $near $me $Now
             if ($attack) { $st.lastAttack = @{ text = Format-Attack $attack; at = $Now } }
         }
-        if ($st.display['attack']) {
+        if ($st.display['attack'] -or $st.phoneOn) {
             $fresh = $st.lastAttack -and ($Now - $st.lastAttack.at).TotalSeconds -lt 15
             $ui.AttackText.Text = $(if ($fresh) { $st.lastAttack.text } elseif ($near) { 'Quiet' } else { '--' })
             $ui.AttackText.Foreground = $(if ($fresh) { $alertHardBrush } else { $valueWhite })
         }
 
-        if ($st.display['groups']) {
+        if ($st.display['groups'] -or $st.phoneOn) {
             if ($gaps) {
                 $aheadRate = Update-GroupTrend $st.tactics.ahead $gaps.ahead $Now
                 $behindRate = Update-GroupTrend $st.tactics.behind $gaps.behind $Now
@@ -926,7 +972,7 @@ public sealed class TpvGauge {
             }
         }
 
-        if ($st.display['team']) {
+        if ($st.display['team'] -or $st.phoneOn) {
             if (-not $st.entries -or ($Now - $st.entriesAt).TotalSeconds -ge 30) {
                 try { $st.entries = (Read-SharedText (Join-Path $dir 'entries.json')) | ConvertFrom-Json; $st.entriesAt = $Now } catch { }
             }
@@ -938,7 +984,7 @@ public sealed class TpvGauge {
     function Update-RaceInfo($d) {
         $now = Get-Date
         # The list of nearby riders is only read when a gap is displayed.
-        if ($st.display['ahead'] -or $st.display['behind']) {
+        if ($st.display['ahead'] -or $st.display['behind'] -or $st.phoneOn) {
             try {
                 $parsed = (Read-SharedText (Join-Path (Split-Path -Parent $FocusFile) 'nearest.json')) | ConvertFrom-Json
                 $gaps = Get-NearestGaps $parsed ([string]$d.name)
@@ -948,7 +994,7 @@ public sealed class TpvGauge {
                 $ui.BehindText.Text = Format-GapLine $gaps.behind $behindTrend $gaps.hasBehind
             } catch { <# File is being rewritten: keep the previous values. #> }
         }
-        if ($st.display['attack'] -or $st.display['groups'] -or $st.display['pull'] -or $st.display['team']) {
+        if ($st.display['attack'] -or $st.display['groups'] -or $st.display['pull'] -or $st.display['team'] -or $st.phoneOn) {
             try { Update-Tactics $d $now } catch { }
         }
         try {
@@ -973,13 +1019,13 @@ public sealed class TpvGauge {
                 $ui.ClimbText.Text = Format-Climb (Get-NextClimb $st.profile ([math]::Max(0.0, $routeDone)))
                 if ($st.profile.ContainsKey('length') -and $routeDone -ge [double]$st.profile['length']) {
                     Clear-RouteChart 'Route ended'
-                } elseif ($st.display['routechart']) {
+                } elseif (($st.display['routechart'] -or $st.phoneOn)) {
                     Update-RouteChart $routeDone
                 }
             } elseif ($located = Get-LocatedRoute $d) {
                 $st.roadVersion = -1
                 $ui.ClimbText.Text = Format-Climb (Get-NextClimb $located.profile $located.position)
-                if ($st.display['routechart']) { Update-RouteChart $located.position $located.profile }
+                if (($st.display['routechart'] -or $st.phoneOn)) { Update-RouteChart $located.position $located.profile }
             } elseif ($roads.HasPosition) {
                 # Outside an event the game gives no route position: use the learned roads.
                 Update-RoadDisplay
@@ -1187,6 +1233,10 @@ public sealed class TpvGauge {
                     $st.durLast = $durNow
                     $st.rideWork = $(if ($d.avgPower -is [ValueType] -and $d.time -is [ValueType]) { [double]$d.avgPower * [double]$d.time } else { [double]$st.durRide.work })
                     Add-DurabilitySample $st.durRide ([double]$d.power) $durDt $st.rideWork
+                    # A ride clock going backwards is a new ride: new rolling averages.
+                    if ($d.time -is [ValueType] -and $null -ne $st.bestGameTime -and $d.time -lt $st.bestGameTime) { $bestTracker.Reset(); for ($b = 0; $b -lt 5; $b++) { $st.inRecord[$b] = $false } }
+                    if ($d.time -is [ValueType]) { $st.bestGameTime = $d.time }
+                    Update-PowerRecords ([double]$d.power)
                     if ($st.durRide.changed -and ($durNow - $st.durSavedAt).TotalSeconds -ge 60) {
                         Save-DurabilityProfile $st.durProfile $st.durRide $st.durPath
                         $st.durSavedAt = $durNow
@@ -1255,6 +1305,11 @@ public sealed class TpvGauge {
                     $hold5 = 5 * [math]::Round(($cpNow + $st.wbal.value / 300) / 5)
                     $wbalDial.SetContext([double](100 * $fatigue), $emptySeconds, [double]$st.emptyWatts, [double]$st.fullSeconds, [double]$hold1, [double]$hold5, [bool]$st.display['wbaldetails'])
                     $wbalDial.SetBlink([bool]((Get-Date).Millisecond -lt 500))
+                    $st.phoneWbal = [ordered]@{
+                        pct = [math]::Round($wPct, 1); kj = [math]::Round($st.wbal.value / 1000, 1); cap = [math]::Round(100 * $fatigue, 1)
+                        empty = $(if ([double]::IsNaN($emptySeconds)) { $null } else { [math]::Round($emptySeconds) }); emptyW = [int]$st.emptyWatts
+                        full = $(if ([double]::IsNaN([double]$st.fullSeconds)) { $null } else { [math]::Round([double]$st.fullSeconds) }); hold1 = [int]$hold1; hold5 = [int]$hold5; low = [math]::Round(100 * $st.wbal.lowest / $st.wbal.wPrime, 1)
+                    }
                     $ui.WbalFill.Background = $(if ($wPct -lt 25) { $wbalOrange } elseif ($wPct -lt 50) { $wbalYellow } else { $wbalGreen })
                     $ui.WbalHint.Text = $(if ($null -ne $st.emptyAt) { "empty in $($st.emptyText)" } else { '' })
                 } else {
@@ -1265,6 +1320,7 @@ public sealed class TpvGauge {
                     $ui.WbalChartText.Foreground = $valueWhite
                     $ui.WdropText.Text = '--'
                     $wbalDial.ShowMessage('Your rider only')
+                    $st.phoneWbal = $null
                     $st.phraseWanted = ''
                     $ui.WbalHint.Text = ''
                 }
@@ -1280,11 +1336,10 @@ public sealed class TpvGauge {
                     $ui.IntensityText.Text = Format-RideIntensity $d.nrmPower $ftpUsed
                     $ui.WkgText.Text = Format-RideWkg $power30Result $riderKg
                     $ui.WkgText.Foreground = $(if ($null -ne $riderKg) { $power30Brush } else { $valueWhite })
-                    if ($st.display['powerdial']) {
-                        $dialAverage = $(if ($power30Result) { [double]$power30Result.average } else { [double]::NaN })
-                        $dialWkg = $(if ($null -ne $riderKg -and $riderKg -gt 0 -and -not [double]::IsNaN($dialAverage)) { $dialAverage / $riderKg } else { [double]::NaN })
-                        $powerDial.SetValues([double]$d.power, [double]$ftpUsed, [double]$dialAverage, [double]$dialWkg)
-                    }
+                    $dialAverage = $(if ($power30Result) { [double]$power30Result.average } else { [double]::NaN })
+                    $dialWkg = $(if ($null -ne $riderKg -and $riderKg -gt 0 -and -not [double]::IsNaN($dialAverage)) { $dialAverage / $riderKg } else { [double]::NaN })
+                    if ($st.display['powerdial']) { $powerDial.SetValues([double]$d.power, [double]$ftpUsed, [double]$dialAverage, [double]$dialWkg) }
+                    $st.phoneDial = @{ avg30 = $(if ([double]::IsNaN($dialAverage)) { $null } else { [math]::Round($dialAverage) }); wkg = $(if ([double]::IsNaN($dialWkg)) { $null } else { [math]::Round($dialWkg, 2) }) }
                     $ui.KjText.Text = Format-RideKj $st.ride
                     $ui.WbalMinText.Text = Format-RideWbalMin $st.ride
                     $ui.BestsText.Text = Format-RideBests $st.ride
@@ -1579,6 +1634,12 @@ public sealed class TpvGauge {
         <TextBlock x:Name="VamRefreshLabel" Grid.Column="1" Text="Live" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
         <RepeatButton x:Name="VamFasterButton" Grid.Column="2" AutomationProperties.Name="VAM refresh slower" Content="+"/>
       </Grid>
+      <TextBlock Text="PHONE SCREEN" FontSize="12" FontWeight="Bold" Margin="2,0,0,4"/>
+      <Button x:Name="PhoneButton" AutomationProperties.Name="Phone screen" Content="Show on my phone" Height="27"/>
+      <Border x:Name="PhonePanel" Visibility="Collapsed" Background="White" CornerRadius="6" Padding="4" HorizontalAlignment="Center" Margin="0,6,0,4">
+        <Image x:Name="PhoneQr" Width="170" Height="170" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+      </Border>
+      <TextBlock x:Name="PhoneInfo" FontSize="10" Foreground="#9DBBFF" TextWrapping="Wrap" Margin="2,0,0,10"/>
       <Button x:Name="ToggleButton" AutomationProperties.Name="Toggle widget" Content="Hide widget" Height="27"/>
       <Button x:Name="ResetButton" AutomationProperties.Name="Reset score" Content="Reset score + W'bal" Height="27"/>
       <Button x:Name="QuitButton" AutomationProperties.Name="Close widget" Content="Close widget" Height="27"/>
@@ -1822,6 +1883,8 @@ public sealed class TpvGauge {
         @{ group = 'POWER'; key = 'kjftp'; label = 'Work above FTP' },
         @{ group = 'POWER'; key = 'zones'; label = 'Time in zones' },
         @{ group = 'POWER'; key = 'bests'; label = 'Best efforts' },
+        @{ group = 'POWER'; key = 'best30'; label = '30-day bests' },
+        @{ group = 'POWER'; key = 'bestparty'; label = 'Record confetti' },
         @{ group = 'POWER'; key = 'coast'; label = 'Coasting' },
         @{ group = 'BRAKING + DRAFT'; key = 'draft'; label = 'Draft' },
         @{ group = 'BRAKING + DRAFT'; key = 'brake'; label = 'Brake' },
@@ -2163,6 +2226,94 @@ public sealed class TpvGauge {
     $st.cpForced = 0.0
     # Durability: -1 = AUTO (learned from your rides), else a fraction per 1000 kJ. durability.json is personal.
     $st.durForced = -1.0
+    # ---- 30-day power bests, from the game's ride files on this PC ----
+    $bests = New-Object TpvBests
+    $bestTracker = New-Object TpvBestTracker
+    $st.bestsCache = Join-Path $PSScriptRoot 'power-bests.txt'
+    $st.sessionBest = New-Object 'double[]' 5
+    $st.inRecord = New-Object 'bool[]' 5
+    $st.recordFrom = New-Object 'double[]' 5
+    $st.recordParty = New-Object 'int[]' 5
+    $st.party = $null
+    $st.partyId = 0
+    $st.partyShown = $false
+    $st.bestGameTime = $null
+    $st.bestsScanAt = Get-Date
+    $bestNames = @('5 S', '30 S', '1 MIN', '5 MIN', '20 MIN')
+    $bests.Start([Environment]::GetFolderPath('MyDocuments'), $st.bestsCache, 30)
+    function Get-Best30([int]$i) { return [math]::Max([double]$bests.Best[$i], [double]$st.sessionBest[$i]) }
+    function Update-PowerRecords([double]$Power) {
+        $bestTracker.Feed($Power)
+        $cur = $bestTracker.Current()
+        for ($i = 0; $i -lt 5; $i++) {
+            $v = [double]$cur[$i]
+            if ([double]::IsNaN($v)) { continue }
+            $ref = Get-Best30 $i
+            if ($v -gt $ref + 0.5) {
+                $st.sessionBest[$i] = $v
+                $crossing = -not $st.inRecord[$i]
+                if ($crossing) { $st.inRecord[$i] = $true; $st.recordFrom[$i] = $ref }
+                # Only a real history is beaten (never on the very first ride), and once per effort.
+                if ($bests.Done -and $bests.Rides -gt 0 -and $st.recordFrom[$i] -gt 0) {
+                    if ($crossing -or ($st.party -and $st.recordParty[$i] -eq $st.party.id)) { Add-RecordToParty $i $v $st.recordFrom[$i] }
+                }
+            } elseif ($v -lt $ref - 0.5) {
+                $st.inRecord[$i] = $false
+            }
+        }
+    }
+    function Add-RecordToParty([int]$i, [double]$Watts, [double]$From) {
+        $now = Get-Date
+        $p = $st.party
+        if (-not $p) {
+            $st.partyId++
+            $p = @{ id = $st.partyId; items = [ordered]@{}; startedAt = $now; updatedAt = $now; burst = $true }
+            $st.party = $p
+        }
+        if (-not $p.items.Contains($bestNames[$i])) { $p.burst = $true }
+        $p.items[$bestNames[$i]] = @{ watts = [int][math]::Round($Watts); gain = [int][math]::Round($Watts - $From) }
+        $p.updatedAt = $now
+        $st.recordParty[$i] = $p.id
+    }
+    function Get-PartyLines {
+        return @(foreach ($k in $st.party.items.Keys) { $r = $st.party.items[$k]; "$k  $($r.watts) W  (+$($r.gain) W)" })
+    }
+    function Update-RecordParty {
+        $p = $st.party
+        if ($p -and (((Get-Date) - $p.updatedAt).TotalSeconds -gt 6 -or ((Get-Date) - $p.startedAt).TotalSeconds -gt 20)) { $st.party = $null; $p = $null }
+        $show = $p -and $st.display['bestparty'] -and -not $st.hidden
+        if (-not $show) {
+            if ($st.partyShown) { $party.Hide(); $st.partyShown = $false }
+            return
+        }
+        $partyLines.Text = (Get-PartyLines) -join "`n"
+        if (-not $st.partyShown) {
+            $party.Show()
+            $st.partyShown = $true
+            $area = Get-PlacementArea
+            $r = Get-WindowBounds $st.partyHwnd
+            $x = [int]($area.Left + $area.Width / 2 - ($r.Right - $r.Left) / 2)
+            $y = [int]($area.Top + 0.32 * $area.Height - ($r.Bottom - $r.Top) / 2)
+            [void][TpvNative]::SetWindowPos($st.partyHwnd, [IntPtr](-1), $x, [math]::Max([int]$area.Top, $y), 0, 0, 0x0011)
+        }
+        if ($p.burst) { $p.burst = $false; $party.UpdateLayout(); $confetti.Burst() }
+    }
+    function Update-Best30Display {
+        $cur = $bestTracker.Current()
+        $inv = [Globalization.CultureInfo]::InvariantCulture
+        for ($i = 0; $i -lt 5; $i++) {
+            $ref = Get-Best30 $i
+            $box = $ui["Best30Text$($i + 1)"]
+            if ($ref -le 0) { $box.Text = '--'; continue }
+            $when = $(if ($st.sessionBest[$i] -ge [double]$bests.Best[$i] -and $st.sessionBest[$i] -gt 0) { 'today' } else { $bests.BestDate[$i].ToString('d MMM', $inv) })
+            $now = $(if (-not [double]::IsNaN([double]$cur[$i])) { "  |  now $([int][math]::Round(100 * $cur[$i] / $ref)) %" } else { '' })
+            $box.Text = "$([int][math]::Round($ref)) W  |  $when$now"
+            $box.Foreground = $(if ($st.inRecord[$i] -and $st.recordFrom[$i] -gt 0) { $recordBrush } else { $valueWhite })
+        }
+        $ui.Best30Note.Text = $(if (-not $bests.Done) { 'reading your rides...' } elseif ($bests.Error) { 'ride files unreadable' } elseif ($bests.Rides -eq 0) { 'no ride in 30 days yet' } else { "$($bests.Rides) rides" })
+    }
+    $recordBrush = New-FrozenBrush '#FFD54A'
+
     $st.durPath = Join-Path $PSScriptRoot 'durability.json'
     $st.durProfile = Read-DurabilityProfile $st.durPath
     $st.durRide = New-DurabilityRide
@@ -2284,7 +2435,7 @@ public sealed class TpvGauge {
 
     # ---- layout profiles: each keeps its displayed items, layout, parts, block sizes, position and background ----
     $st.profiles = [ordered]@{}
-    $st.profile = ''
+    $st.layoutProfile = ''
     $st.applyingProfile = $false
     function Get-LayoutSnapshot {
         $extra = @()
@@ -2353,18 +2504,18 @@ public sealed class TpvGauge {
 
     function Update-ProfileButtons {
         foreach ($button in $menu.FindName('ProfileGrid').Children) {
-            $on = ([string]$button.Tag -eq [string]$st.profile)
+            $on = ([string]$button.Tag -eq [string]$st.layoutProfile)
             $button.FontWeight = $(if ($on) { 'Bold' } else { 'Normal' })
             $button.Foreground = $(if ($on) { $partActiveBrush } else { $moveBrush })
         }
-        $menu.FindName('ProfileHint').Text = $(if ($st.profile) { "Profile $($st.profile): your changes are kept in it." } else { 'No profile: choose one to keep a layout for races, climbs, streams...' })
+        $menu.FindName('ProfileHint').Text = $(if ($st.layoutProfile) { "Profile $($st.layoutProfile): your changes are kept in it." } else { 'No profile: choose one to keep a layout for races, climbs, streams...' })
     }
 
     # The profile left keeps the layout as it is now; an empty profile starts from the current layout.
     function Select-LayoutProfile([string]$Name) {
-        if ($st.profile -and $st.profile -ne $Name) { $st.profiles[$st.profile] = Get-LayoutSnapshot }
+        if ($st.layoutProfile -and $st.layoutProfile -ne $Name) { $st.profiles[$st.layoutProfile] = Get-LayoutSnapshot }
         if ($Name -and $st.profiles.Contains($Name)) { Use-LayoutProfile $st.profiles[$Name] }
-        $st.profile = $Name
+        $st.layoutProfile = $Name
         if ($Name -and -not $st.profiles.Contains($Name)) { $st.profiles[$Name] = Get-LayoutSnapshot }
         Update-ProfileButtons
         Save-WidgetSettings
@@ -2413,7 +2564,7 @@ public sealed class TpvGauge {
 
     function Read-WidgetSettings {
         # Shown at first start; a setting saved later always wins.
-        $firstStart = 'wbalgauge', 'power30', 'wkg', 'vam', 'draft', 'brake', 'coach', 'climb', 'routechart', 'alerts', 'jokes', 'wbaltalk', 'music', 'musictitle', 'winddial', 'attack', 'groups', 'pull', 'team'
+        $firstStart = 'wbalgauge', 'power30', 'wkg', 'vam', 'draft', 'brake', 'coach', 'climb', 'routechart', 'alerts', 'jokes', 'wbaltalk', 'music', 'musictitle', 'winddial', 'attack', 'groups', 'pull', 'team', 'bestparty'
         foreach ($item in $displayItems) { $st.display[$item.key] = ($firstStart -contains $item.key) }
         $saved = Read-JsonSafely $settingsPath
         if (-not $saved) { return }
@@ -2422,6 +2573,8 @@ public sealed class TpvGauge {
                 $value = $saved.display.($item.key)
                 if ($null -ne $value) { $st.display[$item.key] = [bool]$value }
             }
+            # Added in 2.6: on for everyone until switched off.
+            if ($null -eq $saved.display.bestparty) { $st.display['bestparty'] = $true }
             if ($null -ne $saved.vamRefresh -and [double]$saved.vamRefresh -ge 0 -and [double]$saved.vamRefresh -le 60) { $st.vamRefresh = [double]$saved.vamRefresh }
             if ($null -ne $saved.ftpForced -and [double]$saved.ftpForced -ge 50 -and [double]$saved.ftpForced -le 1000) { $st.ftpForced = [double]$saved.ftpForced }
             if ($null -ne $saved.cpForced -and [double]$saved.cpForced -ge 50 -and [double]$saved.cpForced -le 1000) { $st.cpForced = [double]$saved.cpForced }
@@ -2436,9 +2589,10 @@ public sealed class TpvGauge {
             if ($null -ne $saved.bgOpacity -and [int]$saved.bgOpacity -ge 30 -and [int]$saved.bgOpacity -le 100) { $st.bgOpacity = [int]$saved.bgOpacity }
             if ($saved.preset) { $st.preset = [string]$saved.preset }
             if ($saved.profiles) { foreach ($property in $saved.profiles.PSObject.Properties) { $st.profiles[$property.Name] = $property.Value } }
-            if ($saved.profile) { $st.profile = [string]$saved.profile }
+            if ($saved.profile) { $st.layoutProfile = [string]$saved.profile }
             if ($saved.menuTab) { $st.menuTab = [string]$saved.menuTab }
             if ($null -ne $saved.partsLocked) { $st.partsLocked = [bool]$saved.partsLocked }
+            if ($null -ne $saved.phoneOn) { $st.phoneWanted = [bool]$saved.phoneOn }
             if ($saved.scale) { $st.scale = [double]$saved.scale }
             if ($saved.width) { $parts[0].width = [double]$saved.width }
             if ($saved.height) { $parts[0].height = [double]$saved.height }
@@ -2515,7 +2669,7 @@ public sealed class TpvGauge {
 
     function Save-WidgetSettings {
         if ($st.applyingProfile) { return }
-        if ($st.profile) { $st.profiles[$st.profile] = Get-LayoutSnapshot }
+        if ($st.layoutProfile) { $st.profiles[$st.layoutProfile] = Get-LayoutSnapshot }
         $extra = @()
         foreach ($part in $parts) {
             if ($part.id -eq 0) { continue }
@@ -2530,7 +2684,7 @@ public sealed class TpvGauge {
         $besideRow = @()
         $blockSize = @()
         foreach ($part in $parts) { $fullRow += @($part.panel.GetFullKeys()); $besideRow += @($part.panel.GetBesideKeys()); $blockSize += @($part.panel.GetGrowList()) }
-        $json = @{ profiles = $st.profiles; profile = $st.profile; menuTab = $st.menuTab; partsLocked = [bool]$st.partsLocked; blockSize = $blockSize; ftpForced = $st.ftpForced; wForced = $st.wForced; cpForced = $st.cpForced; durForced = $st.durForced; emptyRefresh = $st.emptyRefresh; alertX = $st.alertX; alertCenterY = $st.alertY; alertScale = $st.alertScale; routeSpan = $st.routeSpan; bgOpacity = $st.bgOpacity; vamRefresh = $st.vamRefresh; fullRow = $fullRow; besideRow = $besideRow; display = $st.display; preset = $st.preset; width = $parts[0].width; height = $parts[0].height; order = @($blocks.GetOrder()); partCount = $st.partCount; extra = $extra } | ConvertTo-Json -Depth 8
+        $json = @{ profiles = $st.profiles; profile = $st.layoutProfile; menuTab = $st.menuTab; partsLocked = [bool]$st.partsLocked; phoneOn = [bool]$st.phoneWanted; blockSize = $blockSize; ftpForced = $st.ftpForced; wForced = $st.wForced; cpForced = $st.cpForced; durForced = $st.durForced; emptyRefresh = $st.emptyRefresh; alertX = $st.alertX; alertCenterY = $st.alertY; alertScale = $st.alertScale; routeSpan = $st.routeSpan; bgOpacity = $st.bgOpacity; vamRefresh = $st.vamRefresh; fullRow = $fullRow; besideRow = $besideRow; display = $st.display; preset = $st.preset; width = $parts[0].width; height = $parts[0].height; order = @($blocks.GetOrder()); partCount = $st.partCount; extra = $extra } | ConvertTo-Json -Depth 8
         Write-FileSafely $settingsPath $json
     }
 
@@ -3148,6 +3302,91 @@ public sealed class TpvGauge {
     $menu.FindName('ResetSizeButton').add_Click({ Set-FittedHeight; Save-WidgetSettings })
     $toggleButton.add_Click({ Switch-WidgetVisibility })
     $menu.FindName('ResetButton').add_Click({ if (Test-Confirmed $args[0]) { Reset-WidgetStats; $menu.Hide() } })
+    # ---- phone screen: a page on the home Wi-Fi, opened from a QR code ----
+    $phone = New-Object TpvPhoneServer
+    $st.phoneOn = $false
+    $st.phoneUrl = ''
+    $phoneButton = $menu.FindName('PhoneButton')
+    $phonePanel = $menu.FindName('PhonePanel')
+    $phoneInfo = $menu.FindName('PhoneInfo')
+    function Update-PhoneInfo {
+        if (-not $st.phoneOn) {
+            $phoneButton.Content = 'Show on my phone'
+            $phonePanel.Visibility = 'Collapsed'
+            $phoneInfo.Text = 'Shows the widget on a phone or tablet on the same Wi-Fi. Nothing goes to the internet.'
+            return
+        }
+        $phoneButton.Content = 'Stop the phone screen'
+        $seen = $phone.SecondsSinceRequest
+        $state = $(if ($seen -lt 3) { 'A phone is connected.' } else { 'Waiting for a phone...' })
+        $phoneInfo.Text = "Scan with the phone's camera (same Wi-Fi as this PC), or open $($st.phoneUrl)`n$state If it never connects: allow TPV Widget / PowerShell on private networks when Windows asks."
+    }
+    function Start-PhoneScreen {
+        $addresses = @([TpvPhoneServer]::LocalAddresses())
+        if (-not $addresses.Count) {
+            $st.phoneOn = $false; Update-PhoneInfo
+            $phoneInfo.Text = 'No home network found: connect this PC to your Wi-Fi or router first.'
+            return
+        }
+        if (-not $phone.Start(8780, $script:PhonePage)) {
+            $st.phoneOn = $false; Update-PhoneInfo
+            $phoneInfo.Text = "The phone screen could not start: $($phone.Error)"
+            return
+        }
+        $st.phoneOn = $true
+        $st.phoneWanted = $true
+        $st.phoneUrl = "http://$($addresses[0]):8780/"
+        $menu.FindName('PhoneQr').Source = New-QrImage $st.phoneUrl 6
+        $phonePanel.Visibility = 'Visible'
+        Update-PhoneInfo
+    }
+    function Stop-PhoneScreen {
+        $phone.Stop()
+        $st.phoneOn = $false
+        $st.phoneWanted = $false
+        Update-PhoneInfo
+    }
+    # What the page shows, about four times a second.
+    # Every value the PC widget shows, sent as text with its color.
+    $phoneTexts = @('RiderText', 'WbalText', 'WbalHint', 'WbalMinText', 'WdropText', 'Power30Text', 'WkgText', 'IntensityText', 'ViText', 'KjText',
+        'ZonesText', 'BestsText', 'CoastText', 'DraftText', 'BrakeText', 'ScoreText', 'ScoreDetail', 'CoachText', 'MissedText', 'AheadText',
+        'BehindText', 'ClimbText', 'VamText', 'SegmentLabel', 'SegmentText', 'KeyLabel', 'KeyText', 'WbalChartText', 'PowerChartText',
+        'RouteChartText', 'AttackText', 'GroupAheadText', 'GroupBehindText', 'PullText', 'TeamText', 'MusicText',
+        'Best30Note', 'Best30Text1', 'Best30Text2', 'Best30Text3', 'Best30Text4', 'Best30Text5')
+    function Get-PhoneColor($Element) {
+        $b = $Element.Foreground
+        if ($b -is [Windows.Media.SolidColorBrush]) { $c = $b.Color; return '#{0:X2}{1:X2}{2:X2}' -f $c.R, $c.G, $c.B }
+        return '#FFFFFF'
+    }
+    # What the page shows, four times a second; the graphs once a second.
+    function Update-PhoneData {
+        $f = $st.lastFocus
+        $texts = @{}
+        foreach ($n in $phoneTexts) { $e = $ui[$n]; if ($e) { $texts[$n] = @([string]$e.Text, (Get-PhoneColor $e)) } }
+        $data = [ordered]@{
+            live = ($st.dataState -eq 'live')
+            rider = $(if ($f) { [string]$f.name } else { '' })
+            power = $(if ($f -and $f.power -is [ValueType]) { [double]$f.power } else { $null })
+            ftp = [math]::Round((Get-FtpUsed))
+            wbal = $st.phoneWbal
+            dial = $st.phoneDial
+            draft = @{ draft = [math]::Round(100 * [double]$st.draftTarget, 1); brake = [math]::Round(100 * [double]$st.target, 1); est = [bool](-not $st.coach.realBrakeSeen) }
+            wind = $(if ($f -and $f.windAngle -is [ValueType] -and $f.windSpeed -is [ValueType]) { @{ angle = [double]$f.windAngle; speed = [double]$f.windSpeed / 1000 } } else { $null })
+            bars = @{ wbal = $(if ($st.phoneWbal) { $st.phoneWbal.pct } else { $null }); draft = [math]::Round(100 * [double]$st.draftTarget, 1); brake = [math]::Round(100 * [double]$st.target, 1) }
+            zones = @(foreach ($z in $st.ride.zones) { [math]::Round([double]$z) })
+            banner = [string]$st.coachBanner
+            party = $(if ($st.party) { @{ id = $st.party.id; lines = @(Get-PartyLines) } } else { $null })
+            t = $texts
+            route = '@@PROFILE@@'
+        }
+        $withCharts = ($st.tick % 20 -eq 2)
+        if ($withCharts) { $data.charts = '@@CHARTS@@' }
+        $json = ($data | ConvertTo-Json -Compress -Depth 5).Replace('"@@PROFILE@@"', $routeChart.PhoneProfile(90))
+        if ($withCharts) { $json = $json.Replace('"@@CHARTS@@"', '{"wbal":' + $wbalChart.PhoneSeries(300) + ',"power":' + $powerChart.PhoneSeries(300) + '}') }
+        $phone.SetData($json)
+    }
+    $phoneButton.add_Click({ if ($st.phoneOn) { Stop-PhoneScreen } else { Start-PhoneScreen }; Save-WidgetSettings })
+    if ($st.phoneWanted) { Start-PhoneScreen } else { Update-PhoneInfo }
     $menu.FindName('QuitButton').add_Click({ if (Test-Confirmed $args[0]) { $app.Shutdown() } })
 
     foreach ($mousePart in $parts) {
@@ -3369,10 +3608,8 @@ public sealed class TpvGauge {
         if (Test-Hotkey 0x72) { Invoke-Music 'next' }
         if ($st.tick % 2 -eq 0 -and -not $st.partDrag) { Update-PartGrips }
         if ($st.tick % 40 -eq 7) { foreach ($part in $parts) { if ($part.gripHwnd -and $part.active) { [void][TpvNative]::SetWindowPos($part.gripHwnd, [IntPtr](-1), 0, 0, 0, 0, 0x0013) } } }
-        if ($st.display['music']) {
-            Update-MusicHitTest
-            if ($st.tick % 10 -eq 5 -and -not $st.hidden) { Update-Music }
-        }
+        if ($st.display['music']) { Update-MusicHitTest }
+        if ($st.tick % 10 -eq 5 -and (($st.display['music'] -and -not $st.hidden) -or $st.phoneOn)) { Update-Music }
         if ($st.move) {
             $esc = ([TpvNative]::GetAsyncKeyState(0x1B) -band 0x8000) -ne 0
             if ($esc -and -not $st.escDown) { Switch-EditMode }
@@ -3384,7 +3621,22 @@ public sealed class TpvGauge {
         Update-Data
         if ($st.tick % 20 -eq 0 -and $st.lastFocus) { Update-RaceInfo $st.lastFocus }
         if ($st.tick % 20 -eq 10) { Sync-WbalPhrase }
+        if ($st.tick % 2 -eq 1 -and ($st.party -or $st.partyShown)) { Update-RecordParty }
+        if ($st.tick % 20 -eq 17) {
+            Update-Best30Display
+            # New ride files: read again every 5 minutes outside a ride.
+            if (-not $bests.Running -and $st.dataState -ne 'live' -and ((Get-Date) - $st.bestsScanAt).TotalMinutes -ge 5) {
+                $st.bestsScanAt = Get-Date
+                $bests.Start([Environment]::GetFolderPath('MyDocuments'), $st.bestsCache, 30)
+            }
+        }
         if ($st.tick % 20 -eq 15 -and $menu.IsVisible) { Update-ForceLabels }
+        if ($st.phoneOn -and $st.tick % 5 -eq 2) {
+            # Music buttons pressed on the phone.
+            for ($c = $phone.NextCommand(); $c; $c = $phone.NextCommand()) { Invoke-Music $c }
+            Update-PhoneData
+        }
+        if ($st.phoneOn -and $st.tick % 20 -eq 12 -and $menu.IsVisible) { Update-PhoneInfo }
         if ($st.tick % 20 -eq 5) {
             $settingsNow = "$($st.ftpForced)|$($st.wForced)|$($st.cpForced)|$($st.durForced)|$($st.emptyRefresh)|$($st.alertScale)|$($st.routeSpan)|$($st.bgOpacity)|$($st.vamRefresh)"
             if ($null -eq $st.settingsSaved) { $st.settingsSaved = $settingsNow }

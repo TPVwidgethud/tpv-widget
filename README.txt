@@ -1,4 +1,4 @@
-﻿TPV Widget 2.5 - overlay for TrainingPeaks Virtual
+﻿TPV Widget 2.6 - overlay for TrainingPeaks Virtual
 ===================================================
 English | Svenska | Français
 
@@ -27,6 +27,23 @@ Use
   Minimal) keeps its own displayed items, layout and position; changes are saved in the selected one.
 - Moving: drag ☰ to move part 1, and the ✥ grip that appears above the corner of part 2 or 3 when the mouse is over it, no
   menu needed. ☰ > LAYOUT > Lock positions hides the grips so nothing moves by accident.
+- 30-day bests: your best power over 5 s, 30 s, 1 min, 5 min and 20 min in the last 30 days, read from the
+  ride files the game saves on this PC (nothing is sent anywhere). The "30-day bests" block shows them with
+  their date and where you are now. Beat one during a ride and a "NEW 30-DAY BEST" message with confetti
+  appears over the game (and on the phone), with the new value. Switch it off with "Record confetti".
+  Nothing is celebrated on your very first ride, when there is no history yet.
+- Phone screen: ☰ > OTHER > Show on my phone shows a QR code. Scan it with a phone or tablet on the same
+  Wi-Fi as the PC: four screens appear on it, live: W'BAL (W'bal and power), GAPS (riders and groups
+  ahead and behind), ROUTE (distance, road profile, next climb) and COACH (next bend, missed bends).
+  Swipe left or right, or tap a name at the bottom, to move between them. Add the page to the home
+  screen to use it like an app.
+  Customize with the pencil at the top: every block of the PC widget can go on the phone (+ Add a
+  block), x removes one, - / + change its size, the arrows move it; screens can be renamed, moved,
+  hidden, deleted or added (+ SCREEN). Done saves; Reset goes back to the four starting screens. Each
+  phone keeps its own screens. The music buttons on the phone control the PC's music.
+  The first time, Windows may ask about the firewall: allow private networks. Nothing goes to the
+  internet; the values only travel on your home network. Tap the phone screen once after opening the page:
+  it then stays on (a yellow hint asks for it).
 - Adding: a green + appears above the corner of each part when the mouse is over it: it lists the
   items not shown yet, click one to add it to that part.
 - Edit layout: drag blocks, drag the ◢ corner of the block under the mouse, or its - / + badge = size of that block only
@@ -98,6 +115,23 @@ Användning
   Stream, Minimal) har egna visade delar, layout och position; ändringar sparas i den valda profilen.
 - Flytta: dra ☰ för att flytta del 1, och greppet ✥ som visas ovanför hörnet på del 2 eller 3 när musen är över den, för att flytta
   den delen, utan meny. ☰ > LAYOUT > Lock positions döljer greppen så att inget flyttas av misstag.
+- 30-dagarsrekord: din bästa effekt över 5 s, 30 s, 1 min, 5 min och 20 min de senaste 30 dagarna, läst från
+  turfilerna som spelet sparar på datorn (inget skickas någonstans). Blocket "30-day bests" visar dem med
+  datum och var du ligger nu. Slår du ett under en tur visas "NEW 30-DAY BEST" med konfetti över spelet
+  (och på telefonen), med det nya värdet. Stäng av det med "Record confetti". Inget firas på din allra
+  första tur, när det inte finns någon historik än.
+- Telefonskärm: ☰ > OTHER > Show on my phone visar en QR-kod. Skanna den med en telefon eller surfplatta på
+  samma wifi som datorn: fyra skärmar visas där i realtid: W'BAL (W'bal och effekt), GAPS (åkare och
+  grupper framför och bakom), ROUTE (distans, vägprofil, nästa stigning) och COACH (nästa kurva, missade
+  kurvor). Svep åt vänster eller höger, eller tryck på ett namn längst ner, för att byta skärm. Lägg sidan
+  på hemskärmen för att använda den som en app.
+  Anpassa med pennan högst upp: alla block från PC-widgeten kan läggas på telefonen (+ Add a block),
+  x tar bort ett, - / + ändrar storleken, pilarna flyttar det; skärmar kan döpas om, flyttas, döljas,
+  raderas eller läggas till (+ SCREEN). Done sparar; Reset går tillbaka till de fyra första skärmarna.
+  Varje telefon har sina egna skärmar. Musikknapparna på telefonen styr datorns musik.
+  Första gången kan Windows fråga om brandväggen: tillåt privata nätverk. Inget skickas till
+  internet; värdena går bara via ditt hemnätverk. Tryck en gång på telefonskärmen när sidan har öppnats:
+  då förblir den tänd (en gul ruta påminner om det).
 - Lägga till: ett grönt + visas ovanför hörnet på varje del när musen är över den: det listar delarna
   som inte visas än, klicka på en för att lägga till den i den delen.
 - Edit layout: dra blocken, dra hörnet ◢ på blocket under musen, eller märket - / + = storlek på just det blocket
@@ -176,6 +210,26 @@ Utilisation
 - Déplacer : glissez ☰ pour déplacer la partie 1, et la poignée ✥ qui apparaît au-dessus du coin de la partie 2 ou 3 au survol de la souris,
   pour déplacer cette partie, sans passer par le menu. ☰ > LAYOUT > Lock positions masque les poignées
   pour que rien ne bouge par erreur.
+- Records sur 30 jours : votre meilleure puissance sur 5 s, 30 s, 1 min, 5 min et 20 min des 30 derniers
+  jours, lue dans les fichiers de sortie que le jeu enregistre sur le PC (rien n'est envoyé nulle part). Le
+  bloc « 30-day bests » les affiche avec leur date et où vous en êtes. Battez-en un en course et un message
+  « NEW 30-DAY BEST » avec des confettis apparaît par-dessus le jeu (et sur le téléphone), avec la nouvelle
+  valeur. Désactivable avec « Record confetti ». Rien n'est fêté lors de votre toute première sortie, faute
+  d'historique.
+- Écran téléphone : ☰ > OTHER > Show on my phone affiche un QR code. Scannez-le avec un téléphone ou une
+  tablette sur le même Wi-Fi que le PC : quatre écrans s'y affichent en direct : W'BAL (W'bal et
+  puissance), GAPS (coureurs et groupes devant et derrière), ROUTE (distance, profil de la route, prochaine
+  bosse) et COACH (prochain virage, virages ratés). Glissez à gauche ou à droite, ou touchez un nom en
+  bas, pour changer d'écran. Ajoutez la page à l'écran d'accueil pour l'utiliser comme une app.
+  Personnalisez avec le crayon en haut : tous les blocs du widget PC peuvent aller sur le téléphone
+  (+ Add a block), x en retire un, - / + changent sa taille, les flèches le déplacent ; les écrans se
+  renomment, se déplacent, se masquent, se suppriment ou s'ajoutent (+ SCREEN). Done enregistre ; Reset
+  revient aux quatre écrans de départ. Chaque téléphone garde ses propres écrans. Les boutons musique du
+  téléphone pilotent la musique du PC.
+  La première fois, Windows peut poser une question sur le
+  pare-feu : autorisez les réseaux privés. Rien ne part sur Internet : les valeurs ne circulent que sur
+  votre réseau domestique. Touchez une fois l'écran du téléphone après avoir ouvert la page : il reste alors
+  allumé (un rappel jaune le demande).
 - Ajouter : un + vert apparaît au-dessus du coin de chaque partie au survol de la souris : il liste
   les éléments pas encore affichés, un clic en ajoute un à cette partie.
 - Edit layout : glisser les blocs, tirer le coin ◢ du bloc sous la souris, ou son badge - / + = taille de ce bloc seul

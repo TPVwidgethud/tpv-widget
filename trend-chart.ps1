@@ -2,6 +2,8 @@
 Add-Type -ReferencedAssemblies ([Windows.FrameworkElement].Assembly.Location), ([Windows.UIElement].Assembly.Location), ([Windows.Threading.Dispatcher].Assembly.Location), 'System.Xaml' @'
 using System;
 using System.Diagnostics;
+using System.Globalization;
+using System.Text;
 using System.Windows;
 using System.Windows.Media;
 
@@ -108,6 +110,22 @@ public sealed class TpvTrendChart : FrameworkElement {
             data[head] = value;
             head = (head + 1) % data.Length;
         }
+    }
+
+    // The curve for the phone screen, oldest first, at most max points (null where there was no data).
+    public string PhoneSeries(int max) {
+        CultureInfo inv = CultureInfo.InvariantCulture;
+        StringBuilder sb = new StringBuilder();
+        sb.Append("{\"ref\":").Append(Math.Round(Reference).ToString(inv)).Append(",\"cap\":").Append(data.Length.ToString(inv))
+          .Append(",\"whole\":").Append(whole ? "true" : "false").Append(",\"v\":[");
+        int n = count, step = Math.Max(1, (int)Math.Ceiling(n / (double)Math.Max(1, max)));
+        for (int i = 0; i < n; i += step) {
+            double s = 0; int c = 0;
+            for (int j = i; j < Math.Min(n, i + step); j++) { double v = At(j); if (!double.IsNaN(v)) { s += v; c++; } }
+            if (i > 0) sb.Append(',');
+            sb.Append(c == 0 ? "null" : Math.Round(s / c, 1).ToString(inv));
+        }
+        return sb.Append("]}").ToString();
     }
 
     public void Clear() {
@@ -269,6 +287,23 @@ public sealed class TpvRouteChart : FrameworkElement {
         }
         GainAhead = gain;
         if (IsVisible) InvalidateVisual();
+    }
+
+    // The visible stretch for the phone screen: n points of [height, gradient] (null where the road is unknown).
+    public string PhoneProfile(int n) {
+        if (slopes == null || n < 2) return "null";
+        CultureInfo inv = CultureInfo.InvariantCulture;
+        StringBuilder sb = new StringBuilder();
+        sb.Append("{\"past\":").Append(Math.Round(Past).ToString(inv)).Append(",\"ahead\":").Append(Math.Round(Ahead).ToString(inv)).Append(",\"pts\":[");
+        double left = position - Past, right = position + Ahead;
+        for (int k = 0; k < n; k++) {
+            double m = left + (right - left) * k / (n - 1);
+            int i = (int)Math.Floor((m - start) / bucket);
+            if (k > 0) sb.Append(',');
+            if (i < 0 || i >= slopes.Length || double.IsNaN(slopes[i])) { sb.Append("null"); continue; }
+            sb.Append('[').Append(Math.Round(ElevationAt(m), 1).ToString(inv)).Append(',').Append(Math.Round(slopes[i], 1).ToString(inv)).Append(']');
+        }
+        return sb.Append("]}").ToString();
     }
 
     double ElevationAt(double meters) {
