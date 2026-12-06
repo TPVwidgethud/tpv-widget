@@ -112,15 +112,17 @@ public sealed class TpvBests {
     public double[] Best = new double[5];
     public DateTime[] BestDate = new DateTime[5];
     public int Rides;
+    // Each ride of the 30 days: file name and its bests.
+    public List<KeyValuePair<string, double[]>> Files = new List<KeyValuePair<string, double[]>>();
     public volatile bool Done;
     public volatile bool Running;
     public string Error;
 
     public static DateTime RideDate(FileInfo f) {
-        // Name: <id>_yyyyMMdd_HHmmss_...fit
+        // Name: <id>_yyyyMMdd_HHmmss_...fit, in UTC.
         string[] parts = Path.GetFileNameWithoutExtension(f.Name).Split('_');
         DateTime d;
-        if (parts.Length >= 3 && DateTime.TryParseExact(parts[1] + parts[2], "yyyyMMddHHmmss", CultureInfo.InvariantCulture, DateTimeStyles.None, out d)) return d;
+        if (parts.Length >= 3 && DateTime.TryParseExact(parts[1] + parts[2], "yyyyMMddHHmmss", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out d)) return d;
         return f.LastWriteTime;
     }
 
@@ -151,6 +153,7 @@ public sealed class TpvBests {
         double[] best = new double[5]; DateTime[] when = new DateTime[5];
         var lines = new List<string>();
         int rides = 0;
+        var perFile = new List<KeyValuePair<string, double[]>>();
         foreach (FileInfo f in files) {
             DateTime date = RideDate(f);
             if (date < from) continue;
@@ -165,10 +168,11 @@ public sealed class TpvBests {
             }
             lines.Add(f.Name + "|" + f.Length.ToString(inv) + "|" + date.ToString("yyyy-MM-dd HH:mm", inv) + "|" + string.Join("|", b.Select(v => Math.Round(v, 1).ToString(inv))));
             if (b[0] > 0) rides++;
+            perFile.Add(new KeyValuePair<string, double[]>(f.Name, b));
             for (int i = 0; i < 5; i++) if (b[i] > best[i]) { best[i] = b[i]; when[i] = date; }
         }
         try { File.WriteAllLines(cachePath, lines); } catch { }
-        Best = best; BestDate = when; Rides = rides;
+        Best = best; BestDate = when; Rides = rides; Files = perFile;
     }
 }
 

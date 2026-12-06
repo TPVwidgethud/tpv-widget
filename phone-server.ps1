@@ -48,6 +48,10 @@ public sealed class TpvPhoneServer {
 
     public void SetData(string json) { data = json ?? "{}"; }
 
+    // The last ride highlights card (PNG).
+    volatile byte[] image;
+    public void SetImage(byte[] png) { image = png; }
+
     // Buttons pressed on the phone (music only), handled by the widget's timer.
     readonly ConcurrentQueue<string> commands = new ConcurrentQueue<string>();
     public string NextCommand() { string c; return commands.TryDequeue(out c) ? c : null; }
@@ -92,6 +96,10 @@ public sealed class TpvPhoneServer {
                     type = "application/json; charset=utf-8";
                     Interlocked.Exchange(ref lastRequest, DateTime.UtcNow.Ticks);
                     Interlocked.Increment(ref Requests);
+                } else if (path == "/highlight.png") {
+                    byte[] img = image;
+                    if (img != null) { body = img; type = "image/png"; }
+                    else { body = Encoding.UTF8.GetBytes("Not found"); type = "text/plain"; status = "404 Not Found"; }
                 } else if (path == "/music") {
                     string action = query.StartsWith("a=") ? query.Substring(2) : "";
                     bool known = action == "previous" || action == "toggle" || action == "next";
@@ -341,6 +349,13 @@ $script:PhonePage = @'
                 box-shadow: 0 10px 40px #000a; }
   #party .msg .t { color: #FFD54A; font-weight: 900; font-size: clamp(22px, 8vw, 54px); letter-spacing: .5px; }
   #party .msg .l { font-weight: 800; font-size: clamp(18px, 6.5vw, 40px); line-height: 1.25; }
+  #hl { position: fixed; inset: 0; z-index: 9; background: #0B1A52F2; display: none; flex-direction: column; padding: max(8px, env(safe-area-inset-top)) 0 max(6px, env(safe-area-inset-bottom)); }
+  #hl.on { display: flex; }
+  #hl .top { display: flex; align-items: center; justify-content: space-between; padding: 0 12px 8px; font-weight: 900; color: #FFD54A; font-size: 16px; }
+  #hl .scroll { flex: 1; overflow-y: auto; overflow-x: hidden; min-width: 0; width: 100%; padding: 0 8px; -webkit-overflow-scrolling: touch; }
+  #hl img, .hlbox img { width: 100%; max-width: 100%; height: auto; display: block; border-radius: 10px; }
+  .hlbox { flex: 1; overflow-y: auto; overflow-x: hidden; min-height: 0; min-width: 0; width: 100%; margin-top: 4px; }
+  .hlbox .none { color: var(--label); font-size: 14px; padding-top: 8px; }
   .b30 { flex: 1; display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: space-evenly; column-gap: 10px; min-height: 0; }
   .b30 .k { font-weight: 700; color: var(--label); font-size: clamp(11px, min(9cqh, 4cqw), 22px); align-self: center; }
   .b30 .v { font-weight: 700; font-size: clamp(12px, min(11cqh, 5.2cqw), 34px); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -417,6 +432,7 @@ $script:PhonePage = @'
 <nav id="nav"></nav>
 <div id="picker"><div class="sheet" id="pickerSheet"></div></div>
 <div id="party"><canvas id="partyCanvas"></canvas><div class="msg"><div class="t">NEW 30-DAY BEST</div><div class="l" id="partyLines"></div></div></div>
+<div id="hl"><div class="top"><span>RIDE HIGHLIGHTS</span><button class="tool main" id="hlClose">Close</button></div><div class="scroll"><img id="hlImg" alt="Ride highlights"></div></div>
 <div id="wakeHint">Tap the screen once to keep it on</div>
 <video id="wakeVideo" playsinline loop preload="auto" src="data:video/webm;base64,GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAKFEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggEoTbuMU6uEHFO7a1OsggJv7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjMuMS4xMDJXQYxMYXZmNjMuMS4xMDJEiYhAr0AAAAAAABZUrmvNrgEAAAAAAABE14EBc8WI2YKHyK+MWbacgQAitZyDdW5kiIEAhoVWX1ZQOIOBASPjg4QdzWUA4IawgRC6gRBV7oEA7AEAAAAAAAACAAASVMNn13Nzn2PAgGfImUWjh0VOQ09ERVJEh4xMYXZmNjMuMS4xMDJzc7JjwItjxYjZgofIr4xZtmfIoUWjiERVUkFUSU9ORIeTMDA6MDA6MDQuMDAwMDAwMDAwAB9DtnVA5eeBAKO5gQAAgLACAJ0BKhAAEAAARwiFhYiFhIgBohATrVAfwBBn7iD+/1zg//eM/3Gf7jP/l9/+FW4Yhk6Ao5aBAfQA0QEAARANEADAAMLBf6AAQAAAo5aBA+gA0QEAARANEADAAMLBf6AAQAAAo5aBBdwA0QEAARANEADAAMLBf6AAQAAAo5aBB9AA0QEAARANEADAAMLBf6AAQAAAo5aBCcQA0QEAARANEADAAMLBf6AAQAAAo5aBC7gA0QEAARANEADAAMLBf6AAQAAAo5WBDawAsQEAARANEKMAAwsF/oABAAAcU7trkbuPs4EAt4r3gQHxggGE8IED"></video>
 <script>
@@ -460,7 +476,8 @@ const CATALOG = [
   ['TACTICS', 'groups', 'Groups ahead / behind', 'groups'],
   ['TACTICS', 'pull', 'Time at the front', 'text', 'AT THE FRONT', 'PullText'],
   ['TACTICS', 'team', 'Teammates', 'text', 'TEAM', 'TeamText'],
-  ['MUSIC', 'music', 'Music', 'music']
+  ['MUSIC', 'music', 'Music', 'music'],
+  ['OTHER', 'highlight', 'Last ride highlights', 'highlight']
 ];
 const CAT = {};
 for (const c of CATALOG) CAT[c[1]] = { group: c[0], key: c[1], name: c[2], type: c[3], label: c[4], text: c[5], extra: c[6] };
@@ -541,6 +558,18 @@ const R = {
   banner: {
     build: el => { el.innerHTML = '<div class="lbl">TOO FAST / HARD</div><div class="banner">OK</div>'; },
     update: (el, c, d) => { const b = el.querySelector('.banner'), text = d && d.banner; b.textContent = text || 'OK'; b.classList.toggle('on', !!text); }
+  },
+  highlight: {
+    build: el => {
+      el.innerHTML = '<div class="lbl">LAST RIDE</div><div class="hlbox"><div class="none">No ride yet: the card comes when the game saves the ride.</div></div>';
+      el.querySelector('.hlbox').onclick = () => { if (!editing && lastData && lastData.hl) openHighlight(lastData.hl.id); };
+    },
+    update: (el, c, d) => {
+      const box = el.querySelector('.hlbox'), id = d && d.hl ? d.hl.id : '';
+      if (!id || box.dataset.id === id) return;
+      box.dataset.id = id;
+      box.innerHTML = '<img alt="Last ride highlights" src="/highlight.png?v=' + encodeURIComponent(id) + '">';
+    }
   },
   best30: {
     build: el => {
@@ -834,6 +863,7 @@ async function tick() {
     $('state').textContent = d.live ? 'live' : 'waiting for the game';
     $('rider').textContent = txt(d, 'RiderText') || d.rider || 'TPV Widget';
     update(d);
+    showHighlight(d.hl);
     showParty(d.party);
   } catch (e) {
     if (++failures >= 3) $('state').textContent = 'PC not reachable';
@@ -843,6 +873,16 @@ render();
 setInterval(tick, 500);
 tick();
 // Keeps the screen on while the page is shown, where the phone allows it.
+// ---- the ride highlights card, shown once when a ride ends ----
+function openHighlight(id) {
+  $('hlImg').src = '/highlight.png?v=' + encodeURIComponent(id);
+  $('hl').classList.add('on');
+  store('tpvHl', id);
+}
+function showHighlight(h) {
+  if (h && h.fresh && h.id !== load('tpvHl') && !$('hl').classList.contains('on')) openHighlight(h.id);
+}
+$('hlClose').onclick = () => $('hl').classList.remove('on');
 // ---- confetti when you beat one of your 30-day bests ----
 let partyId = null, pieces = [], partyRunning = false;
 function showParty(p) {

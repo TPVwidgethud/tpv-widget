@@ -8,7 +8,7 @@ function New-TacticsState {
         surge = @{}; flagged = @{}
         ahead = @{ key = ''; samples = (New-Object System.Collections.ArrayList) }
         behind = @{ key = ''; samples = (New-Object System.Collections.ArrayList) }
-        pull = 0.0; shelteredFor = 0.0; sheltered = 0.0; moving = 0.0; lastAt = $null
+        pull = 0.0; shelteredFor = 0.0; sheltered = 0.0; moving = 0.0; front = 0.0; lastAt = $null
     }
 }
 
@@ -16,7 +16,7 @@ function Reset-Tactics($State) {
     $State.surge.Clear(); $State.flagged.Clear()
     $State.ahead.key = ''; $State.ahead.samples.Clear()
     $State.behind.key = ''; $State.behind.samples.Clear()
-    $State.pull = 0.0; $State.shelteredFor = 0.0; $State.sheltered = 0.0; $State.moving = 0.0; $State.lastAt = $null
+    $State.pull = 0.0; $State.shelteredFor = 0.0; $State.sheltered = 0.0; $State.moving = 0.0; $State.front = 0.0; $State.lastAt = $null
 }
 
 function Get-Median([double[]]$Values) {
@@ -150,7 +150,7 @@ function Update-Pull($State, [double]$Draft, [double]$Speed, [int]$GroupSize, [d
         if ($State.shelteredFor -ge 3) { $State.pull = 0.0 }
     } else {
         $State.shelteredFor = 0.0
-        if ($Draft -lt 10 -and $GroupSize -ge 2) { $State.pull += $dt }
+        if ($Draft -lt 10 -and $GroupSize -ge 2) { $State.pull += $dt; $State.front += $dt }
     }
 }
 

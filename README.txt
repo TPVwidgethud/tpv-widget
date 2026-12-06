@@ -1,4 +1,4 @@
-﻿TPV Widget 2.7 - overlay for TrainingPeaks Virtual
+﻿TPV Widget 2.7.1 - overlay for TrainingPeaks Virtual
 ===================================================
 English | Svenska | Français
 
@@ -27,6 +27,12 @@ Use
   Minimal) keeps its own displayed items, layout and position; changes are saved in the selected one.
 - Moving: drag ☰ to move part 1, and the ✥ grip that appears above the corner of part 2 or 3 when the mouse is over it, no
   menu needed. ☰ > LAYOUT > Lock positions hides the grips so nothing moves by accident.
+- Ride highlights: when the game saves the ride file at the end of a session, the widget shows a summary
+  card of the ride: duration, distance, elevation, power (average, normalized, intensity, TSS), heart rate,
+  a power graph coloured by zone, time in zones, best efforts (gold when a 30-day best was beaten) and a few
+  highlights (lowest W'bal, longest effort above CP, time at the front, braking score). The picture is saved
+  in Documents\TPVirtual\Highlights to share it, and shown on the phone screen too. "Last ride highlights"
+  in the OTHER tab shows it again; switch the automatic card off with "Ride highlights at the end".
 - 30-day bests: your best power over 5 s, 30 s, 1 min, 5 min and 20 min in the last 30 days, read from the
   ride files the game saves on this PC (nothing is sent anywhere). The "30-day bests" block shows them with
   their date and where you are now. Beat one during a ride and a "NEW 30-DAY BEST" message with confetti
@@ -115,6 +121,12 @@ Användning
   Stream, Minimal) har egna visade delar, layout och position; ändringar sparas i den valda profilen.
 - Flytta: dra ☰ för att flytta del 1, och greppet ✥ som visas ovanför hörnet på del 2 eller 3 när musen är över den, för att flytta
   den delen, utan meny. ☰ > LAYOUT > Lock positions döljer greppen så att inget flyttas av misstag.
+- Turens höjdpunkter: när spelet sparar turfilen i slutet av en session visar widgeten ett sammanfattningskort:
+  tid, distans, höjdmeter, effekt (snitt, normaliserad, intensitet, TSS), puls, en effektgraf färgad efter
+  zon, tid i zoner, bästa insatser (guld när ett 30-dagarsrekord slogs) och några höjdpunkter (lägsta W'bal,
+  längsta insats över CP, tid i täten, bromspoäng). Bilden sparas i Documents\TPVirtual\Highlights så att du
+  kan dela den, och visas även på telefonskärmen. "Last ride highlights" under fliken OTHER visar den igen;
+  stäng av det automatiska kortet med "Ride highlights at the end".
 - 30-dagarsrekord: din bästa effekt över 5 s, 30 s, 1 min, 5 min och 20 min de senaste 30 dagarna, läst från
   turfilerna som spelet sparar på datorn (inget skickas någonstans). Blocket "30-day bests" visar dem med
   datum och var du ligger nu. Slår du ett under en tur visas "NEW 30-DAY BEST" med konfetti över spelet
@@ -210,6 +222,13 @@ Utilisation
 - Déplacer : glissez ☰ pour déplacer la partie 1, et la poignée ✥ qui apparaît au-dessus du coin de la partie 2 ou 3 au survol de la souris,
   pour déplacer cette partie, sans passer par le menu. ☰ > LAYOUT > Lock positions masque les poignées
   pour que rien ne bouge par erreur.
+- Résumé de sortie : quand le jeu enregistre le fichier de la sortie en fin de session, le widget affiche une
+  carte récapitulative : durée, distance, dénivelé, puissance (moyenne, normalisée, intensité, TSS), cardio,
+  un graphique de puissance coloré par zone, le temps par zone, les meilleurs efforts (en or quand un record
+  sur 30 jours est battu) et quelques faits marquants (W'bal le plus bas, plus long effort au-dessus de la CP,
+  temps en tête, note de freinage). L'image est enregistrée dans Documents\TPVirtual\Highlights pour la
+  partager, et s'affiche aussi sur l'écran téléphone. « Last ride highlights » dans l'onglet OTHER la
+  réaffiche ; la carte automatique se désactive avec « Ride highlights at the end ».
 - Records sur 30 jours : votre meilleure puissance sur 5 s, 30 s, 1 min, 5 min et 20 min des 30 derniers
   jours, lue dans les fichiers de sortie que le jeu enregistre sur le PC (rien n'est envoyé nulle part). Le
   bloc « 30-day bests » les affiche avec leur date et où vous en êtes. Battez-en un en course et un message

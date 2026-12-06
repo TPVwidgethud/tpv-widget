@@ -495,6 +495,7 @@ public sealed class TpvGauge {
     . (Join-Path $PSScriptRoot 'dial-gauges.ps1')
     . (Join-Path $PSScriptRoot 'phone-server.ps1')
     . (Join-Path $PSScriptRoot 'power-bests.ps1')
+    . (Join-Path $PSScriptRoot 'highlight.ps1')
     $powerDial = New-Object TpvPowerDial
     $draftDial = New-Object TpvDraftBrakeDial
     $windDial = New-Object TpvWindDial
@@ -1647,6 +1648,9 @@ public sealed class TpvGauge {
         <TextBlock x:Name="VamRefreshLabel" Grid.Column="1" Text="Live" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
         <RepeatButton x:Name="VamFasterButton" Grid.Column="2" AutomationProperties.Name="VAM refresh slower" Content="+"/>
       </Grid>
+      <TextBlock Text="RIDE HIGHLIGHTS" FontSize="12" FontWeight="Bold" Margin="2,0,0,4"/>
+      <Button x:Name="HighlightButton" AutomationProperties.Name="Last ride highlights" Content="Last ride highlights" Height="27"/>
+      <TextBlock x:Name="HighlightInfo" FontSize="10" Foreground="#9DBBFF" TextWrapping="Wrap" Margin="2,2,0,10" Text="A summary card of each ride, shown when the game writes the ride file. Saved in Documents\TPVirtual\Highlights."/>
       <TextBlock Text="PHONE SCREEN" FontSize="12" FontWeight="Bold" Margin="2,0,0,4"/>
       <Button x:Name="PhoneButton" AutomationProperties.Name="Phone screen" Content="Show on my phone" Height="27"/>
       <Border x:Name="PhonePanel" Visibility="Collapsed" Background="White" CornerRadius="6" Padding="4" HorizontalAlignment="Center" Margin="0,6,0,4">
@@ -1898,6 +1902,7 @@ public sealed class TpvGauge {
         @{ group = 'POWER'; key = 'bests'; label = 'Best efforts' },
         @{ group = 'POWER'; key = 'best30'; label = '30-day bests' },
         @{ group = 'POWER'; key = 'bestparty'; label = 'Record confetti' },
+        @{ group = 'POWER'; key = 'highlights'; label = 'Ride highlights at the end' },
         @{ group = 'POWER'; key = 'coast'; label = 'Coasting' },
         @{ group = 'BRAKING + DRAFT'; key = 'draft'; label = 'Draft' },
         @{ group = 'BRAKING + DRAFT'; key = 'brake'; label = 'Brake' },
@@ -2577,7 +2582,7 @@ public sealed class TpvGauge {
 
     function Read-WidgetSettings {
         # Shown at first start; a setting saved later always wins.
-        $firstStart = 'wbalgauge', 'power30', 'wkg', 'vam', 'draft', 'brake', 'coach', 'climb', 'routechart', 'alerts', 'jokes', 'wbaltalk', 'music', 'musictitle', 'winddial', 'attack', 'groups', 'pull', 'team', 'bestparty'
+        $firstStart = 'wbalgauge', 'power30', 'wkg', 'vam', 'draft', 'brake', 'coach', 'climb', 'routechart', 'alerts', 'jokes', 'wbaltalk', 'music', 'musictitle', 'winddial', 'attack', 'groups', 'pull', 'team', 'bestparty', 'highlights'
         foreach ($item in $displayItems) { $st.display[$item.key] = ($firstStart -contains $item.key) }
         $saved = Read-JsonSafely $settingsPath
         if (-not $saved) { return }
@@ -2588,6 +2593,8 @@ public sealed class TpvGauge {
             }
             # Added in 2.6: on for everyone until switched off.
             if ($null -eq $saved.display.bestparty) { $st.display['bestparty'] = $true }
+            # Added in 2.7.1.
+            if ($null -eq $saved.display.highlights) { $st.display['highlights'] = $true }
             if ($null -ne $saved.vamRefresh -and [double]$saved.vamRefresh -ge 0 -and [double]$saved.vamRefresh -le 60) { $st.vamRefresh = [double]$saved.vamRefresh }
             if ($null -ne $saved.ftpForced -and [double]$saved.ftpForced -ge 50 -and [double]$saved.ftpForced -le 1000) { $st.ftpForced = [double]$saved.ftpForced }
             if ($null -ne $saved.cpForced -and [double]$saved.cpForced -ge 50 -and [double]$saved.cpForced -le 1000) { $st.cpForced = [double]$saved.cpForced }
@@ -3322,6 +3329,134 @@ public sealed class TpvGauge {
     $phoneButton = $menu.FindName('PhoneButton')
     $phonePanel = $menu.FindName('PhonePanel')
     $phoneInfo = $menu.FindName('PhoneInfo')
+    # ---- ride highlights: a card when the game writes the ride file at the end of a session ----
+    $st.hlSeen = @{}
+    $st.hlPending = $null
+    $st.hlId = ''
+    $st.hlFresh = $false
+    $st.hlPng = $null
+    $st.hlPath = ''
+    $st.hlRoute = ''
+    $st.hlWindow = $null
+    $st.hlBase = @{ moving = 0.0; sheltered = 0.0; front = 0.0; corners = 0; bad = 0 }
+    $st.hlDir = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'TPVirtual\Highlights'
+    $st.hlRoot = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'TPVirtual'
+    function Get-RideFiles {
+        $root = $st.hlRoot
+        if (-not (Test-Path -LiteralPath $root)) { return @() }
+        try { return @(Get-ChildItem -Path (Join-Path $root '*\FITFiles\*.fit') -File -ErrorAction Stop) } catch { return @() }
+    }
+    # Files already there when the widget starts are not summed up again; the last card is shown on the phone.
+    foreach ($f in (Get-RideFiles)) { $st.hlSeen[$f.FullName] = $f.Length }
+    try {
+        $lastCard = Get-ChildItem -LiteralPath $st.hlDir -Filter '*.png' -File -ErrorAction Stop | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        if ($lastCard) { $st.hlPng = [IO.File]::ReadAllBytes($lastCard.FullName); $st.hlPath = $lastCard.FullName; $st.hlId = $lastCard.Name; $phone.SetImage($st.hlPng) }
+    } catch { }
+
+    # What the widget saw during the ride, since the last card: time at the front, wheels, corners.
+    function Get-HighlightFacts($Ride, $Records, $Prior, [double]$Cp) {
+        $facts = New-Object System.Collections.ArrayList
+        $names = @('5 s', '30 s', '1 min', '5 min', '20 min')
+        $beaten = for ($i = 0; $i -lt 5; $i++) { if ($Records[$i]) { "$($names[$i]) $([int][math]::Round($Ride.Bests[$i])) W (was $([int][math]::Round($Prior[$i])))" } }
+        if ($beaten) { [void]$facts.Add("New 30-day best: $(@($beaten) -join ', ')") }
+        if ($Ride.WbalMinPct -lt 60) { [void]$facts.Add("Lowest W'bal $([int][math]::Round($Ride.WbalMinPct)) % at $(Format-RideDuration $Ride.WbalMinAt)") }
+        if ($Ride.LongestAboveCp -ge 20) { [void]$facts.Add("Longest effort above CP ($([int][math]::Round($Cp)) W): $(Format-RideDuration $Ride.LongestAboveCp) at $([int][math]::Round($Ride.LongestAboveCpWatts)) W") }
+        $tac = $st.tactics; $b = $st.hlBase
+        function Get-Delta($Now, $Base) { if ([double]$Now -ge [double]$Base) { return [double]$Now - [double]$Base } return [double]$Now }
+        $moving = Get-Delta $tac.moving $b.moving
+        if ($moving -ge 60) {
+            $front = Get-Delta $tac.front $b.front
+            $wheels = [int][math]::Round(100 * (Get-Delta $tac.sheltered $b.sheltered) / $moving)
+            [void]$facts.Add("At the front $(Format-RideDuration $front)  |  in the wheels $wheels %")
+        }
+        $session = $st.coach.session
+        $corners = [int](Get-Delta $session.corners $b.corners)
+        if ($corners -gt 0) {
+            $bad = [int][math]::Min($corners, (Get-Delta $session.bad $b.bad))
+            [void]$facts.Add("Braking score $([int][math]::Round(100 * ($corners - $bad) / $corners)) %  ($bad missed of $corners corners)")
+        }
+        return , $facts.ToArray()
+    }
+
+    function New-RideHighlight([IO.FileInfo]$File) {
+        $ftp = Get-OwnFtp
+        $cp = Get-CpUsed
+        $wp = $(if ($st.wbal) { [double]$st.wbal.wPrime } elseif ($wProfile) { [double]$wProfile.wPrime } else { 20000.0 })
+        $ride = [TpvRide]::FromFit($File.FullName, $ftp, $cp, $wp)
+        if ($ride.Elapsed -lt 180 -or $ride.AvgPower -le 0) { return $false }
+        # 30-day bests beaten: against the other rides of the 30 days.
+        $prior = New-Object 'double[]' 5
+        $history = 0
+        foreach ($e in @($bests.Files)) {
+            if ($e.Key -eq $File.Name) { continue }
+            if ($e.Value[0] -gt 0) { $history++ }
+            for ($i = 0; $i -lt 5; $i++) { if ($e.Value[$i] -gt $prior[$i]) { $prior[$i] = $e.Value[$i] } }
+        }
+        $records = New-Object 'bool[]' 5
+        for ($i = 0; $i -lt 5; $i++) { $records[$i] = $history -gt 0 -and $ride.Bests[$i] -ge $prior[$i] + 1 }
+        $facts = Get-HighlightFacts $ride $records $prior $cp
+        $title = $(if ($st.hlRoute) { $st.hlRoute } else { 'Ride' })
+        $card = New-HighlightCard $ride $title $ftp $records $facts
+        $png = ConvertTo-HighlightPng $card
+        $tac = $st.tactics; $session = $st.coach.session
+        $st.hlBase = @{ moving = [double]$tac.moving; sheltered = [double]$tac.sheltered; front = [double]$tac.front; corners = [int]$session.corners; bad = [int]$session.bad }
+        $path = ''
+        try {
+            [void](New-Item -ItemType Directory -Force -Path $st.hlDir)
+            $safe = ($title -replace '[\\/:*?"<>|]', '').Trim()
+            $path = Join-Path $st.hlDir "$($ride.Start.ToString('yyyy-MM-dd HHmm')) $safe.png"
+            [IO.File]::WriteAllBytes($path, $png)
+        } catch { $path = '' }
+        $st.hlPng = $png; $st.hlPath = $path; $st.hlId = "$($File.Name)-$($File.Length)"; $st.hlFresh = $true
+        $phone.SetImage($png)
+        if ($st.display['highlights']) { Show-RideHighlight }
+        return $true
+    }
+
+    function Show-RideHighlight {
+        if (-not $st.hlPng) { return }
+        if ($st.hlWindow) { try { $st.hlWindow.Close() } catch { } }
+        $st.hlWindow = New-HighlightWindow $st.hlPng $(if ($st.hlPath) { $st.hlPath } else { $st.hlDir })
+        $st.hlWindow.Show()
+    }
+
+    # Every 5 s: a new or grown ride file, unchanged for 20 s and not while riding, gets its card.
+    function Update-HighlightWatch {
+        try {
+            if ($st.dataState -eq 'live' -and $st.routeName) { $st.hlRoute = [string]$st.routeName }
+            $new = @(Get-RideFiles | Where-Object { $st.hlSeen[$_.FullName] -ne $_.Length } | Sort-Object LastWriteTime)
+            if (-not $new.Count) { $st.hlPending = $null; return }
+            $f = $new[0]
+            if (-not $st.hlPending -or $st.hlPending.path -ne $f.FullName -or $st.hlPending.size -ne $f.Length) { $st.hlPending = @{ path = $f.FullName; size = $f.Length; since = Get-Date }; return }
+            if (((Get-Date) - $st.hlPending.since).TotalSeconds -lt 20) { return }
+            $riding = $st.dataState -eq 'live' -and $st.lastFocus -and $st.lastFocus.power -is [ValueType] -and [double]$st.lastFocus.power -gt 0
+            if ($riding -and $new.Count -lt 2) { return }
+            if (-not $bests.Done -or $bests.Running) { return }
+            $st.hlSeen[$f.FullName] = $f.Length; $st.hlPending = $null
+            if (New-RideHighlight $f) {
+                # The new ride counts in the 30-day bests from now on.
+                $st.bestsScanAt = Get-Date
+                $bests.Start([Environment]::GetFolderPath('MyDocuments'), $st.bestsCache, 30)
+            }
+        } catch {
+            try { "highlight error $(Get-Date -Format s): $($_.Exception.Message)" | Out-File -LiteralPath $logPath -Append -Encoding utf8 } catch { }
+        }
+    }
+
+    $menu.FindName('HighlightButton').add_Click({
+        try {
+            if (-not $st.hlPng) {
+                $f = Get-RideFiles | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+                if (-not $f -or -not (New-RideHighlight $f)) { $menu.FindName('HighlightInfo').Text = 'No ride file yet: ride once, then try again.'; return }
+                $st.hlFresh = $false
+                if ($st.display['highlights']) { return }
+            }
+            Show-RideHighlight
+        } catch {
+            $menu.FindName('HighlightInfo').Text = "Could not make the card: $($_.Exception.Message)"
+        }
+    })
+
     function Update-PhoneInfo {
         if (-not $st.phoneOn) {
             $phoneButton.Content = 'Show on my phone'
@@ -3389,6 +3524,7 @@ public sealed class TpvGauge {
             zones = @(foreach ($z in $st.ride.zones) { [math]::Round([double]$z) })
             banner = [string]$st.coachBanner
             party = $(if ($st.party) { @{ id = $st.party.id; lines = @(Get-PartyLines) } } else { $null })
+            hl = $(if ($st.hlPng) { @{ id = [string]$st.hlId; fresh = [bool]$st.hlFresh } } else { $null })
             t = $texts
             route = '@@PROFILE@@'
         }
@@ -3635,6 +3771,7 @@ public sealed class TpvGauge {
         if ($st.tick % 20 -eq 0 -and $st.lastFocus) { Update-RaceInfo $st.lastFocus }
         if ($st.tick % 20 -eq 10) { Sync-WbalPhrase }
         if ($st.tick % 2 -eq 1 -and ($st.party -or $st.partyShown)) { Update-RecordParty }
+        if ($st.tick % 100 -eq 37) { Update-HighlightWatch }
         if ($st.tick % 20 -eq 17) {
             Update-Best30Display
             # New ride files: read again every 5 minutes outside a ride.
