@@ -304,11 +304,13 @@ public static class TpvNative {
             </Grid></Border>
             <Border x:Name="GroupsBlock" Style="{StaticResource Tile}" Padding="9,3"><Grid>
               <Grid.ColumnDefinitions><ColumnDefinition Width="96"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-              <Grid.RowDefinitions><RowDefinition Height="28"/><RowDefinition Height="28"/></Grid.RowDefinitions>
-              <TextBlock Text="GROUP AHEAD" Style="{StaticResource TileLabel}"/>
-              <Viewbox Grid.Column="1" StretchDirection="DownOnly" HorizontalAlignment="Right"><TextBlock x:Name="GroupAheadText" Text="--" Style="{StaticResource RowValue}"/></Viewbox>
-              <TextBlock Grid.Row="1" Text="GROUP BEHIND" Style="{StaticResource TileLabel}"/>
-              <Viewbox Grid.Row="1" Grid.Column="1" StretchDirection="DownOnly" HorizontalAlignment="Right"><TextBlock x:Name="GroupBehindText" Text="--" Style="{StaticResource RowValue}"/></Viewbox>
+              <Grid.RowDefinitions><RowDefinition Height="28"/><RowDefinition Height="19"/><RowDefinition Height="28"/><RowDefinition Height="19"/></Grid.RowDefinitions>
+              <TextBlock Text="GROUP AHEAD" Style="{StaticResource TileLabel}" VerticalAlignment="Center"/>
+              <Viewbox Grid.Row="0" Grid.Column="1" StretchDirection="DownOnly" HorizontalAlignment="Right"><TextBlock x:Name="GroupAheadText" Text="--" Style="{StaticResource RowValue}"/></Viewbox>
+              <Viewbox Grid.Row="1" Grid.ColumnSpan="2" StretchDirection="DownOnly" HorizontalAlignment="Right" VerticalAlignment="Top" Height="17"><TextBlock x:Name="GroupAheadDetail" Text="" FontSize="13" FontWeight="SemiBold"/></Viewbox>
+              <TextBlock Grid.Row="2" Text="GROUP BEHIND" Style="{StaticResource TileLabel}" VerticalAlignment="Center"/>
+              <Viewbox Grid.Row="2" Grid.Column="1" StretchDirection="DownOnly" HorizontalAlignment="Right"><TextBlock x:Name="GroupBehindText" Text="--" Style="{StaticResource RowValue}"/></Viewbox>
+              <Viewbox Grid.Row="3" Grid.ColumnSpan="2" StretchDirection="DownOnly" HorizontalAlignment="Right" VerticalAlignment="Top" Height="17"><TextBlock x:Name="GroupBehindDetail" Text="" FontSize="13" FontWeight="SemiBold"/></Viewbox>
             </Grid></Border>
             <Border x:Name="PullBlock" Style="{StaticResource Tile}" Padding="9,3"><Grid Height="28">
               <Grid.ColumnDefinitions><ColumnDefinition Width="96"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
@@ -411,7 +413,7 @@ public static class TpvNative {
     $app.ShutdownMode = 'OnExplicitShutdown'
     $window = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
     $ui = @{}
-    foreach ($n in 'Panel','WbalChartBlock','PowerChartBlock','RouteChartBlock','WbalChartText','PowerChartText','RouteChartText','RouteChartTitle','WbalChartHost','PowerChartHost','RouteChartHost','BlockHost','SegmentBlock','BestsBlock','ClimbBlock','KeyBlock','CoachBlock','MissedBlock','RiderText','BrakeText','BrakeFill','DraftText','DraftFill','ScoreText','ScoreDetail','WbalText','WbalHint','WbalFill','AheadText','BehindText','ClimbText','KeyLabel','KeyText','WbalSection','ScoreSection','IntensityTile','WkgTile','KjTile','WbalMinTile','IntensityText','WkgText','KjText','WbalMinText','WdropTile','WdropText','WbalGaugeBlock','WbalGaugeHost','PowerDialBlock','PowerDialHost','DraftDialBlock','DraftDialHost','WindDialBlock','WindDialHost','SegmentRow','SegmentLabel','SegmentText','BestsRow','BestsText','Best30Block','Best30Note','Best30Text1','Best30Text2','Best30Text3','Best30Text4','Best30Text5','ViTile','CoastTile','ViText','CoastText','ZonesSection','ZonesText','Zone1','Zone2','Zone3','Zone4','Zone5','Zone6','Zone7','Power30Tile','VamTile','DraftTile','BrakeTile','AheadTile','BehindTile','Power30Text','VamText','ClimbRow','KeyRow','CoachRow','MissedRow','CoachText','MissedText','AttackBlock','AttackText','GroupsBlock','GroupAheadText','GroupBehindText','PullBlock','PullText','TeamBlock','TeamText','MusicBlock','MusicText','MusicButtons','MusicPrev','MusicPlay','MusicNext') { $ui[$n] = $window.FindName($n) }
+    foreach ($n in 'Panel','WbalChartBlock','PowerChartBlock','RouteChartBlock','WbalChartText','PowerChartText','RouteChartText','RouteChartTitle','WbalChartHost','PowerChartHost','RouteChartHost','BlockHost','SegmentBlock','BestsBlock','ClimbBlock','KeyBlock','CoachBlock','MissedBlock','RiderText','BrakeText','BrakeFill','DraftText','DraftFill','ScoreText','ScoreDetail','WbalText','WbalHint','WbalFill','AheadText','BehindText','ClimbText','KeyLabel','KeyText','WbalSection','ScoreSection','IntensityTile','WkgTile','KjTile','WbalMinTile','IntensityText','WkgText','KjText','WbalMinText','WdropTile','WdropText','WbalGaugeBlock','WbalGaugeHost','PowerDialBlock','PowerDialHost','DraftDialBlock','DraftDialHost','WindDialBlock','WindDialHost','SegmentRow','SegmentLabel','SegmentText','BestsRow','BestsText','Best30Block','Best30Note','Best30Text1','Best30Text2','Best30Text3','Best30Text4','Best30Text5','ViTile','CoastTile','ViText','CoastText','ZonesSection','ZonesText','Zone1','Zone2','Zone3','Zone4','Zone5','Zone6','Zone7','Power30Tile','VamTile','DraftTile','BrakeTile','AheadTile','BehindTile','Power30Text','VamText','ClimbRow','KeyRow','CoachRow','MissedRow','CoachText','MissedText','AttackBlock','AttackText','GroupsBlock','GroupAheadText','GroupBehindText','GroupAheadDetail','GroupBehindDetail','PullBlock','PullText','TeamBlock','TeamText','MusicBlock','MusicText','MusicButtons','MusicPrev','MusicPlay','MusicNext') { $ui[$n] = $window.FindName($n) }
     $brakeScale = $ui.BrakeFill.RenderTransform
     $draftScale = $ui.DraftFill.RenderTransform
     $wbalScale = $ui.WbalFill.RenderTransform
@@ -928,6 +930,14 @@ public sealed class TpvGauge {
     $st.entries = $null
     $st.entriesAt = [datetime]::MinValue
 
+    # The gap and the group in big; the trend (closing, catch in...) on a smaller line under it, so a long text stays readable.
+    function Set-GroupText($Main, $Detail, [string]$Full, $Group) {
+        $head = $(if ($Group) { "$(Format-Seconds $Group.gap)  ($($Group.name))" } else { $Full })
+        if (-not $Full.StartsWith($head)) { $head = $Full }
+        $Main.Text = $head
+        $Detail.Text = ($Full.Substring($head.Length).Trim() -replace '\s{2,}', ' · ')
+    }
+
     function Update-Tactics($d, [datetime]$Now) {
         $dir = Split-Path -Parent $FocusFile
         $me = [string]$d.name
@@ -961,13 +971,16 @@ public sealed class TpvGauge {
             if ($gaps) {
                 $aheadRate = Update-GroupTrend $st.tactics.ahead $gaps.ahead $Now
                 $behindRate = Update-GroupTrend $st.tactics.behind $gaps.behind $Now
-                $ui.GroupAheadText.Text = Format-GroupLine $gaps.ahead $aheadRate $true $speed
-                $ui.GroupBehindText.Text = Format-GroupLine $gaps.behind $behindRate $false $speed
+                Set-GroupText $ui.GroupAheadText $ui.GroupAheadDetail (Format-GroupLine $gaps.ahead $aheadRate $true $speed) $gaps.ahead
+                Set-GroupText $ui.GroupBehindText $ui.GroupBehindDetail (Format-GroupLine $gaps.behind $behindRate $false $speed) $gaps.behind
                 # Green when it goes your way, orange when it does not.
                 $ui.GroupAheadText.Foreground = $(if ($null -eq $aheadRate -or [math]::Abs($aheadRate) -lt 0.5) { $valueWhite } elseif ($aheadRate -lt 0) { $wbalGreen } else { $wbalOrange })
+                $ui.GroupAheadDetail.Foreground = $ui.GroupAheadText.Foreground
                 $ui.GroupBehindText.Foreground = $(if ($null -eq $behindRate -or [math]::Abs($behindRate) -lt 0.5) { $valueWhite } elseif ($behindRate -gt 0) { $wbalGreen } else { $wbalOrange })
+                $ui.GroupBehindDetail.Foreground = $ui.GroupBehindText.Foreground
             } else {
                 $ui.GroupAheadText.Text = '--'; $ui.GroupBehindText.Text = '--'
+                $ui.GroupAheadDetail.Text = ''; $ui.GroupBehindDetail.Text = ''
                 $ui.GroupAheadText.Foreground = $valueWhite; $ui.GroupBehindText.Foreground = $valueWhite
             }
         }
@@ -3351,7 +3364,7 @@ public sealed class TpvGauge {
     $phoneTexts = @('RiderText', 'WbalText', 'WbalHint', 'WbalMinText', 'WdropText', 'Power30Text', 'WkgText', 'IntensityText', 'ViText', 'KjText',
         'ZonesText', 'BestsText', 'CoastText', 'DraftText', 'BrakeText', 'ScoreText', 'ScoreDetail', 'CoachText', 'MissedText', 'AheadText',
         'BehindText', 'ClimbText', 'VamText', 'SegmentLabel', 'SegmentText', 'KeyLabel', 'KeyText', 'WbalChartText', 'PowerChartText',
-        'RouteChartText', 'AttackText', 'GroupAheadText', 'GroupBehindText', 'PullText', 'TeamText', 'MusicText',
+        'RouteChartText', 'AttackText', 'GroupAheadText', 'GroupBehindText', 'GroupAheadDetail', 'GroupBehindDetail', 'PullText', 'TeamText', 'MusicText',
         'Best30Note', 'Best30Text1', 'Best30Text2', 'Best30Text3', 'Best30Text4', 'Best30Text5')
     function Get-PhoneColor($Element) {
         $b = $Element.Foreground

@@ -1,4 +1,4 @@
-﻿TPV Widget 2.6 - overlay for TrainingPeaks Virtual
+﻿TPV Widget 2.7 - overlay for TrainingPeaks Virtual
 ===================================================
 English | Svenska | Français
 

@@ -371,6 +371,8 @@ $script:PhonePage = @'
   .row2 .v { font-size: clamp(14px, min(14cqh, 7cqw), 34px); font-weight: 700; }
   .lines { flex: 1; display: grid; grid-template-rows: 1fr 1fr; min-height: 0; }
   .lines > div { display: flex; flex-direction: column; justify-content: center; min-height: 0; overflow: hidden; }
+  .lines .dt { font-weight: 600; font-size: clamp(11px, min(9cqh, 4.5cqw), 30px); opacity: .9; line-height: 1.15; }
+  .lines .dt:empty { display: none; }
   .lines .v { font-weight: 700; font-size: clamp(13px, min(15cqh, 6.5cqw), 60px); overflow-wrap: anywhere; line-height: 1.1; }
   .banner { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; border-radius: 10px; font-weight: 800;
             font-size: clamp(16px, min(40cqh, 12cqw), 110px); color: var(--label); }
@@ -527,11 +529,13 @@ const R = {
     }
   },
   groups: {
-    build: el => { el.innerHTML = '<div class="lines"><div><div class="lbl">GROUP AHEAD</div><div class="v a">--</div></div><div><div class="lbl">GROUP BEHIND</div><div class="v b">--</div></div></div>'; },
+    build: el => { el.innerHTML = '<div class="lines"><div><div class="lbl">GROUP AHEAD</div><div class="v a">--</div><div class="dt ad"></div></div><div><div class="lbl">GROUP BEHIND</div><div class="v b">--</div><div class="dt bd"></div></div></div>'; },
     update: (el, c, d) => {
-      const a = el.querySelector('.a'), b = el.querySelector('.b');
-      a.textContent = txt(d, 'GroupAheadText') || '--'; a.style.color = tcol(d, 'GroupAheadText');
-      b.textContent = txt(d, 'GroupBehindText') || '--'; b.style.color = tcol(d, 'GroupBehindText');
+      for (const [cls, name] of [['a', 'GroupAhead'], ['b', 'GroupBehind']]) {
+        const v = el.querySelector('.' + cls), dt = el.querySelector('.' + cls + 'd'), col = tcol(d, name + 'Text');
+        v.textContent = txt(d, name + 'Text') || '--'; v.style.color = col;
+        dt.textContent = txt(d, name + 'Detail'); dt.style.color = col;
+      }
     }
   },
   banner: {
