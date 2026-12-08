@@ -177,12 +177,13 @@ static class TpvDialKit {
 
     // Places a dial of radius r (half width, extent above and below its center) and its text in a w x h block.
     public static TpvDialPlace Place(Visual owner, double w, double h, Func<double, double> halfWidth, Func<double, double> above, Func<double, double> below,
-                                     List<TpvCell> cells, double minSize, Func<double, double> cap) {
-        double room = h - TitleBand;
+                                     List<TpvCell> cells, double minSize, Func<double, double> cap, double band = -1, bool beside = false) {
+        if (band < 0) band = TitleBand;
+        double room = h - band;
         double stackedR = Largest(r => 2 * halfWidth(r) <= w && above(r) + below(r) + (cells.Count > 0 ? Spacing + NeededHeight(owner, cells, w, minSize) : 0) <= room);
         double besideR = cells.Count == 0 ? 0 : Largest(r => 2 * halfWidth(r) + Spacing + ColumnWidth(owner, cells, minSize) <= w && above(r) + below(r) <= room && ColumnHeight(cells, minSize) <= room);
         TpvDialPlace place = new TpvDialPlace();
-        place.Beside = besideR > stackedR * 1.05;
+        place.Beside = besideR > 0 && (beside || besideR > stackedR * 1.05);
         double rr = place.Beside ? besideR : stackedR;
         place.R = rr;
         double dialW = 2 * halfWidth(rr), dialH = above(rr) + below(rr);
@@ -190,11 +191,11 @@ static class TpvDialKit {
             place.Plan = FitText(owner, cells, w - dialW - Spacing, room, cap(rr), false);
             double total = dialW + Spacing + place.Plan.Width, left = Math.Max(0, (w - total) / 2);
             place.Cx = left + dialW / 2;
-            place.Cy = TitleBand + (room - dialH) / 2 + above(rr);
-            place.Text = new Rect(left + dialW + Spacing, TitleBand, place.Plan.Width, room);
+            place.Cy = band + (room - dialH) / 2 + above(rr);
+            place.Text = new Rect(left + dialW + Spacing, band, place.Plan.Width, room);
         } else {
             place.Plan = FitText(owner, cells, w, Math.Max(1, room - dialH - Spacing), cap(rr), true);
-            double total = dialH + (cells.Count > 0 ? Spacing + place.Plan.Height : 0), top = TitleBand + Math.Max(0, (room - total) / 2);
+            double total = dialH + (cells.Count > 0 ? Spacing + place.Plan.Height : 0), top = band + Math.Max(0, (room - total) / 2);
             place.Cx = w / 2;
             place.Cy = top + above(rr);
             place.Text = new Rect(0, top + dialH + Spacing, w, place.Plan.Height);
@@ -499,6 +500,7 @@ public sealed class TpvWindDial : FrameworkElement {
     static readonly Color HeadColor = Color.FromRgb(0xFF, 0x3B, 0x30), CrossColor = Color.FromRgb(0xE7, 0xC0, 0x3F), TailColor = Color.FromRgb(0x68, 0xDF, 0x31);
     static readonly Brush RiderBrush = TpvDialKit.Paint("#FFFFFF"), BikeBrush = TpvDialKit.Paint("#9DBBFF"), Calm = TpvDialKit.Paint("#C5D3F5");
     const double CalmBelow = 0.5, Reach = 1.2;
+    public bool NoTitle;
 
     double angle = double.NaN, speed;
 
@@ -565,7 +567,7 @@ public sealed class TpvWindDial : FrameworkElement {
         dc.DrawGeometry(brush, null, tip);
     }
 
-    protected override Size MeasureOverride(Size available) { return new Size(0, 168); }
+    protected override Size MeasureOverride(Size available) { return new Size(0, NoTitle && !double.IsInfinity(available.Height) ? available.Height : 168); }
 
     protected override void OnRender(DrawingContext dc) {
         double w = ActualWidth, h = ActualHeight;
@@ -589,9 +591,9 @@ public sealed class TpvWindDial : FrameworkElement {
         if (amount != "") text.Add(amount, 1, TpvDialKit.White, TpvDialKit.Bold);
         if (parts != "") text.Add(parts, 0.52, TpvDialKit.Soft, TpvDialKit.Regular);
         List<TpvCell> cells = new List<TpvCell> { text };
-        TpvDialPlace p = TpvDialKit.Place(this, w, h, r => r * Reach, r => r * Reach, r => r * Reach, cells, 22, r => Math.Max(22, Math.Min(52, r * 0.42)));
+        TpvDialPlace p = TpvDialKit.Place(this, w, h, r => r * Reach, r => r * Reach, r => r * Reach, cells, 22, r => Math.Max(22, Math.Min(52, r * 0.42)), NoTitle ? 2 : -1, NoTitle);
         double r0 = p.R, cx = p.Cx, cy = p.Cy;
-        TpvDialKit.Text(this, dc, "WIND", 11, TpvDialKit.Label, TpvDialKit.Bold, 0, 0, 0);
+        if (!NoTitle) TpvDialKit.Text(this, dc, "WIND", 11, TpvDialKit.Label, TpvDialKit.Bold, 0, 0, 0);
 
         // Ring around the rider: what the wind does from each side.
         double ring = Math.Max(5, r0 * 0.09);

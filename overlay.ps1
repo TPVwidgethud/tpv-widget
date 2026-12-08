@@ -22,8 +22,9 @@ $mutex = New-Object System.Threading.Mutex($false, 'Local\TpvOverlayWidget')
 if (-not $mutex.WaitOne(0)) { exit 0 }
 
 try {
-    # The game always comes first when both need the CPU.
-    [Diagnostics.Process]::GetCurrentProcess().PriorityClass = [Diagnostics.ProcessPriorityClass]::BelowNormal
+    # Normal priority: the widget's own work is small (well under one core), and below normal every click on it
+    # waited behind the game's threads. Its heavy background work (30-day bests) runs on a lower-priority thread.
+    [Diagnostics.Process]::GetCurrentProcess().PriorityClass = [Diagnostics.ProcessPriorityClass]::Normal
     . (Join-Path $PSScriptRoot 'brake-score.ps1')
     . (Join-Path $PSScriptRoot 'wbal.ps1')
     . (Join-Path $PSScriptRoot 'durability.ps1')
@@ -262,20 +263,55 @@ public static class TpvNative {
               <Viewbox Grid.Column="1" StretchDirection="DownOnly" HorizontalAlignment="Right"><TextBlock x:Name="BestsText" Text="--" Style="{StaticResource RowValue}"/></Viewbox>
             </Grid></Border>
             <Border x:Name="Best30Block" Style="{StaticResource Tile}" Padding="9,3"><Grid>
-              <Grid.ColumnDefinitions><ColumnDefinition Width="70"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-              <Grid.RowDefinitions><RowDefinition Height="22"/><RowDefinition Height="24"/><RowDefinition Height="24"/><RowDefinition Height="24"/><RowDefinition Height="24"/><RowDefinition Height="24"/></Grid.RowDefinitions>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="56"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+              <Grid.RowDefinitions><RowDefinition Height="22"/><RowDefinition Height="28"/><RowDefinition Height="28"/><RowDefinition Height="28"/><RowDefinition Height="28"/><RowDefinition Height="28"/></Grid.RowDefinitions>
               <TextBlock Grid.ColumnSpan="2" Text="30-DAY BESTS" Style="{StaticResource TileLabel}" VerticalAlignment="Center"/>
               <TextBlock x:Name="Best30Note" Grid.ColumnSpan="2" Text="" FontSize="11" Foreground="#9DBBFF" HorizontalAlignment="Right" VerticalAlignment="Center"/>
               <TextBlock Grid.Row="1" Text="5 S" Style="{StaticResource TileLabel}" VerticalAlignment="Center"/>
-              <Viewbox Grid.Row="1" Grid.Column="1" StretchDirection="DownOnly" HorizontalAlignment="Right"><TextBlock x:Name="Best30Text1" Text="--" Style="{StaticResource RowValue}"/></Viewbox>
+              <Grid x:Name="Best30Track1" Grid.Row="1" Grid.Column="1" Margin="0,3,0,3">
+                <Border CornerRadius="5" Background="#1E2A5A"/>
+                <Border x:Name="Best30Fill1" CornerRadius="5" HorizontalAlignment="Left" Width="0" Background="#2F5BD6"/>
+                <Border x:Name="Best30Now1" Width="3" HorizontalAlignment="Left" Background="#FFFFFF" Opacity="0.9" Visibility="Collapsed"/>
+                <TextBlock x:Name="Best30Ride1" Margin="7,0,0,0" FontSize="12.5" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                <TextBlock x:Name="Best30Ref1" Margin="0,0,7,0" FontSize="12.5" FontWeight="SemiBold" Foreground="#C5D3F5" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                <TextBlock x:Name="Best30Text1" Visibility="Collapsed"/>
+              </Grid>
               <TextBlock Grid.Row="2" Text="30 S" Style="{StaticResource TileLabel}" VerticalAlignment="Center"/>
-              <Viewbox Grid.Row="2" Grid.Column="1" StretchDirection="DownOnly" HorizontalAlignment="Right"><TextBlock x:Name="Best30Text2" Text="--" Style="{StaticResource RowValue}"/></Viewbox>
+              <Grid x:Name="Best30Track2" Grid.Row="2" Grid.Column="1" Margin="0,3,0,3">
+                <Border CornerRadius="5" Background="#1E2A5A"/>
+                <Border x:Name="Best30Fill2" CornerRadius="5" HorizontalAlignment="Left" Width="0" Background="#2F5BD6"/>
+                <Border x:Name="Best30Now2" Width="3" HorizontalAlignment="Left" Background="#FFFFFF" Opacity="0.9" Visibility="Collapsed"/>
+                <TextBlock x:Name="Best30Ride2" Margin="7,0,0,0" FontSize="12.5" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                <TextBlock x:Name="Best30Ref2" Margin="0,0,7,0" FontSize="12.5" FontWeight="SemiBold" Foreground="#C5D3F5" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                <TextBlock x:Name="Best30Text2" Visibility="Collapsed"/>
+              </Grid>
               <TextBlock Grid.Row="3" Text="1 MIN" Style="{StaticResource TileLabel}" VerticalAlignment="Center"/>
-              <Viewbox Grid.Row="3" Grid.Column="1" StretchDirection="DownOnly" HorizontalAlignment="Right"><TextBlock x:Name="Best30Text3" Text="--" Style="{StaticResource RowValue}"/></Viewbox>
+              <Grid x:Name="Best30Track3" Grid.Row="3" Grid.Column="1" Margin="0,3,0,3">
+                <Border CornerRadius="5" Background="#1E2A5A"/>
+                <Border x:Name="Best30Fill3" CornerRadius="5" HorizontalAlignment="Left" Width="0" Background="#2F5BD6"/>
+                <Border x:Name="Best30Now3" Width="3" HorizontalAlignment="Left" Background="#FFFFFF" Opacity="0.9" Visibility="Collapsed"/>
+                <TextBlock x:Name="Best30Ride3" Margin="7,0,0,0" FontSize="12.5" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                <TextBlock x:Name="Best30Ref3" Margin="0,0,7,0" FontSize="12.5" FontWeight="SemiBold" Foreground="#C5D3F5" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                <TextBlock x:Name="Best30Text3" Visibility="Collapsed"/>
+              </Grid>
               <TextBlock Grid.Row="4" Text="5 MIN" Style="{StaticResource TileLabel}" VerticalAlignment="Center"/>
-              <Viewbox Grid.Row="4" Grid.Column="1" StretchDirection="DownOnly" HorizontalAlignment="Right"><TextBlock x:Name="Best30Text4" Text="--" Style="{StaticResource RowValue}"/></Viewbox>
+              <Grid x:Name="Best30Track4" Grid.Row="4" Grid.Column="1" Margin="0,3,0,3">
+                <Border CornerRadius="5" Background="#1E2A5A"/>
+                <Border x:Name="Best30Fill4" CornerRadius="5" HorizontalAlignment="Left" Width="0" Background="#2F5BD6"/>
+                <Border x:Name="Best30Now4" Width="3" HorizontalAlignment="Left" Background="#FFFFFF" Opacity="0.9" Visibility="Collapsed"/>
+                <TextBlock x:Name="Best30Ride4" Margin="7,0,0,0" FontSize="12.5" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                <TextBlock x:Name="Best30Ref4" Margin="0,0,7,0" FontSize="12.5" FontWeight="SemiBold" Foreground="#C5D3F5" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                <TextBlock x:Name="Best30Text4" Visibility="Collapsed"/>
+              </Grid>
               <TextBlock Grid.Row="5" Text="20 MIN" Style="{StaticResource TileLabel}" VerticalAlignment="Center"/>
-              <Viewbox Grid.Row="5" Grid.Column="1" StretchDirection="DownOnly" HorizontalAlignment="Right"><TextBlock x:Name="Best30Text5" Text="--" Style="{StaticResource RowValue}"/></Viewbox>
+              <Grid x:Name="Best30Track5" Grid.Row="5" Grid.Column="1" Margin="0,3,0,3">
+                <Border CornerRadius="5" Background="#1E2A5A"/>
+                <Border x:Name="Best30Fill5" CornerRadius="5" HorizontalAlignment="Left" Width="0" Background="#2F5BD6"/>
+                <Border x:Name="Best30Now5" Width="3" HorizontalAlignment="Left" Background="#FFFFFF" Opacity="0.9" Visibility="Collapsed"/>
+                <TextBlock x:Name="Best30Ride5" Margin="7,0,0,0" FontSize="12.5" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                <TextBlock x:Name="Best30Ref5" Margin="0,0,7,0" FontSize="12.5" FontWeight="SemiBold" Foreground="#C5D3F5" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                <TextBlock x:Name="Best30Text5" Visibility="Collapsed"/>
+              </Grid>
             </Grid></Border>
             <Border x:Name="ClimbBlock" Style="{StaticResource Tile}" Padding="9,3"><Grid x:Name="ClimbRow" Height="28">
               <Grid.ColumnDefinitions><ColumnDefinition Width="96"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
@@ -413,7 +449,7 @@ public static class TpvNative {
     $app.ShutdownMode = 'OnExplicitShutdown'
     $window = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
     $ui = @{}
-    foreach ($n in 'Panel','WbalChartBlock','PowerChartBlock','RouteChartBlock','WbalChartText','PowerChartText','RouteChartText','RouteChartTitle','WbalChartHost','PowerChartHost','RouteChartHost','BlockHost','SegmentBlock','BestsBlock','ClimbBlock','KeyBlock','CoachBlock','MissedBlock','RiderText','BrakeText','BrakeFill','DraftText','DraftFill','ScoreText','ScoreDetail','WbalText','WbalHint','WbalFill','AheadText','BehindText','ClimbText','KeyLabel','KeyText','WbalSection','ScoreSection','IntensityTile','WkgTile','KjTile','WbalMinTile','IntensityText','WkgText','KjText','WbalMinText','WdropTile','WdropText','WbalGaugeBlock','WbalGaugeHost','PowerDialBlock','PowerDialHost','DraftDialBlock','DraftDialHost','WindDialBlock','WindDialHost','SegmentRow','SegmentLabel','SegmentText','BestsRow','BestsText','Best30Block','Best30Note','Best30Text1','Best30Text2','Best30Text3','Best30Text4','Best30Text5','ViTile','CoastTile','ViText','CoastText','ZonesSection','ZonesText','Zone1','Zone2','Zone3','Zone4','Zone5','Zone6','Zone7','Power30Tile','VamTile','DraftTile','BrakeTile','AheadTile','BehindTile','Power30Text','VamText','ClimbRow','KeyRow','CoachRow','MissedRow','CoachText','MissedText','AttackBlock','AttackText','GroupsBlock','GroupAheadText','GroupBehindText','GroupAheadDetail','GroupBehindDetail','PullBlock','PullText','TeamBlock','TeamText','MusicBlock','MusicText','MusicButtons','MusicPrev','MusicPlay','MusicNext') { $ui[$n] = $window.FindName($n) }
+    foreach ($n in 'Panel','WbalChartBlock','PowerChartBlock','RouteChartBlock','WbalChartText','PowerChartText','RouteChartText','RouteChartTitle','WbalChartHost','PowerChartHost','RouteChartHost','BlockHost','SegmentBlock','BestsBlock','ClimbBlock','KeyBlock','CoachBlock','MissedBlock','RiderText','BrakeText','BrakeFill','DraftText','DraftFill','ScoreText','ScoreDetail','WbalText','WbalHint','WbalFill','AheadText','BehindText','ClimbText','KeyLabel','KeyText','WbalSection','ScoreSection','IntensityTile','WkgTile','KjTile','WbalMinTile','IntensityText','WkgText','KjText','WbalMinText','WdropTile','WdropText','WbalGaugeBlock','WbalGaugeHost','PowerDialBlock','PowerDialHost','DraftDialBlock','DraftDialHost','WindDialBlock','WindDialHost','SegmentRow','SegmentLabel','SegmentText','BestsRow','BestsText','Best30Block','Best30Note','Best30Text1','Best30Text2','Best30Text3','Best30Text4','Best30Text5','Best30Track1','Best30Fill1','Best30Now1','Best30Ride1','Best30Ref1','Best30Track2','Best30Fill2','Best30Now2','Best30Ride2','Best30Ref2','Best30Track3','Best30Fill3','Best30Now3','Best30Ride3','Best30Ref3','Best30Track4','Best30Fill4','Best30Now4','Best30Ride4','Best30Ref4','Best30Track5','Best30Fill5','Best30Now5','Best30Ride5','Best30Ref5','ViTile','CoastTile','ViText','CoastText','ZonesSection','ZonesText','Zone1','Zone2','Zone3','Zone4','Zone5','Zone6','Zone7','Power30Tile','VamTile','DraftTile','BrakeTile','AheadTile','BehindTile','Power30Text','VamText','ClimbRow','KeyRow','CoachRow','MissedRow','CoachText','MissedText','AttackBlock','AttackText','GroupsBlock','GroupAheadText','GroupBehindText','GroupAheadDetail','GroupBehindDetail','PullBlock','PullText','TeamBlock','TeamText','MusicBlock','MusicText','MusicButtons','MusicPrev','MusicPlay','MusicNext') { $ui[$n] = $window.FindName($n) }
     $brakeScale = $ui.BrakeFill.RenderTransform
     $draftScale = $ui.DraftFill.RenderTransform
     $wbalScale = $ui.WbalFill.RenderTransform
@@ -496,10 +532,20 @@ public sealed class TpvGauge {
     . (Join-Path $PSScriptRoot 'phone-server.ps1')
     . (Join-Path $PSScriptRoot 'power-bests.ps1')
     . (Join-Path $PSScriptRoot 'highlight.ps1')
+    . (Join-Path $PSScriptRoot 'hud.ps1')
+    # The game HUD is still being worked on: only offered when hud-on.txt sits next to the program (not in the shared package).
+    $hudFeature = Test-Path -LiteralPath (Join-Path $PSScriptRoot 'hud-on.txt')
     $powerDial = New-Object TpvPowerDial
     $draftDial = New-Object TpvDraftBrakeDial
     $windDial = New-Object TpvWindDial
     $wbalDial = New-Object TpvWbalGauge
+    # Copies for the game HUD, fed the same values while the HUD is on.
+    $hudPowerDial = New-Object TpvPowerDial
+    $hudDraftDial = New-Object TpvDraftBrakeDial
+    $hudWindDial = New-Object TpvWindDial
+    # The one drawn on the minimap.
+    $mapWindDial = New-Object TpvWindDial; $mapWindDial.NoTitle = $true
+    $hudWbalDial = New-Object TpvWbalGauge
     $roads = New-Object TpvRoadMemory
     $roadPath = Join-Path $PSScriptRoot 'road-memory.csv'
     [void]$roads.Load($roadPath)
@@ -678,7 +724,7 @@ public sealed class TpvGauge {
         if ($st.hidden -or -not $st.display['alerts']) { $Text = '' }
         if ($Text -eq $st.alertText -or $st.alertHwnd -eq [IntPtr]::Zero) { return }
         $st.alertText = $Text
-        if (-not $Text) { $alertLabel.Text = ''; $alertReason.Text = ''; return }
+        if (-not $Text) { $alertLabel.Text = ''; $alertReason.Text = ''; if ($hud) { $hud.AlertText = ''; $hud.AlertSub = ''; $hud.Refresh() }; return }
         $joke = $Text
         if ($st.display['jokes'] -and $alertJokes.ContainsKey($Text)) {
             $choices = @($alertJokes[$Text] | Where-Object { $_ -ne $st.lastJoke })
@@ -690,6 +736,12 @@ public sealed class TpvGauge {
         $brush = $(if ($Text -eq 'TOO FAST') { $alertFastBrush } else { $alertHardBrush })
         $alertLabel.Foreground = $brush
         $alertReason.Foreground = $brush
+        if ($hud -and $st.hudOn -and $st.hudShow[10] -and $st.hudWindow -and $st.hudWindow.IsVisible) {
+            $hud.AlertText = $joke; $hud.AlertSub = $alertReason.Text; $hud.AlertFast = ($Text -eq 'TOO FAST'); $hud.Refresh()
+            $alertLabel.Text = ''; $alertReason.Text = ''
+            return
+        }
+        if ($hud) { $hud.AlertText = ''; $hud.AlertSub = '' }
         Set-AlertFontSizes ($joke -ne $Text)
         Set-AlertPlacement
     }
@@ -861,8 +913,8 @@ public sealed class TpvGauge {
             $st.roadVersion = $roads.Version
             $st.routeKey = $null
             $st.roadPast = [int][math]::Ceiling($routeChart.Ahead * 0.1 / 50) + 1
-            if (($st.display['routechart'] -or $st.phoneOn)) { $routeChart.SetProfile($roads.Gradients($st.roadPast, $st.roadPast + [int][math]::Ceiling($routeChart.Ahead / 50) + 2), 0, 50) }
-            if ($st.display['climb'] -or $st.phoneOn) {
+            if (($st.display['routechart'] -or $st.phoneOn -or $st.hudOn)) { $routeChart.SetProfile($roads.Gradients($st.roadPast, $st.roadPast + [int][math]::Ceiling($routeChart.Ahead / 50) + 2), 0, 50) }
+            if ($st.display['climb'] -or $st.phoneOn -or $st.hudOn) {
                 $ahead = $roads.AheadSlopes(401)
                 $known = @{}
                 for ($i = 0; $i -lt $ahead.Length; $i++) {
@@ -944,7 +996,7 @@ public sealed class TpvGauge {
         $me = [string]$d.name
         $near = $null; $groups = $null
         try { $near = (Read-SharedText (Join-Path $dir 'nearest.json')) | ConvertFrom-Json } catch { }
-        try { $groups = (Read-SharedText (Join-Path $dir 'groups.json')) | ConvertFrom-Json } catch { }
+        try { $groups = (Read-SharedText (Join-Path $dir 'groups.json')) | ConvertFrom-Json; Repair-GroupGaps $groups } catch { }
         $speed = $(if ($d.speed -is [ValueType]) { [double]$d.speed / 1000 } else { 0.0 })
         $gaps = $null
         if ($groups -and $near) { $gaps = Get-GroupGaps $groups $near $me }
@@ -952,23 +1004,23 @@ public sealed class TpvGauge {
         $size = $(if ($gaps) { [int]$gaps.size } elseif ($near) { @($near | Where-Object { $_ -and $_.timeGap -is [ValueType] -and [math]::Abs([double]$_.timeGap) -le 2000 }).Count } else { 1 })
 
         if ($d.draft -is [ValueType]) { Update-Pull $st.tactics ([double]$d.draft) $speed $size $Now }
-        if ($st.display['pull'] -or $st.phoneOn) {
+        if ($st.display['pull'] -or $st.phoneOn -or $st.hudOn) {
             $ui.PullText.Text = Format-Pull $st.tactics $size
             $ui.PullText.Foreground = $(if ($size -ge 2 -and $st.tactics.pull -ge 60) { $alertHardBrush } elseif ($size -ge 2 -and $st.tactics.pull -ge 30) { $wbalOrange } else { $valueWhite })
         }
 
         # Attacks are only shown in their own block.
-        if ($near -and ($st.display['attack'] -or $st.phoneOn)) {
+        if ($near -and ($st.display['attack'] -or $st.phoneOn -or $st.hudOn)) {
             $attack = Find-Attack $st.tactics $near $me $Now
             if ($attack) { $st.lastAttack = @{ text = Format-Attack $attack; at = $Now } }
         }
-        if ($st.display['attack'] -or $st.phoneOn) {
+        if ($st.display['attack'] -or $st.phoneOn -or $st.hudOn) {
             $fresh = $st.lastAttack -and ($Now - $st.lastAttack.at).TotalSeconds -lt 15
             $ui.AttackText.Text = $(if ($fresh) { $st.lastAttack.text } elseif ($near) { 'Quiet' } else { '--' })
             $ui.AttackText.Foreground = $(if ($fresh) { $alertHardBrush } else { $valueWhite })
         }
 
-        if ($st.display['groups'] -or $st.phoneOn) {
+        if ($st.display['groups'] -or $st.phoneOn -or $st.hudOn) {
             if ($gaps) {
                 $aheadRate = Update-GroupTrend $st.tactics.ahead $gaps.ahead $Now
                 $behindRate = Update-GroupTrend $st.tactics.behind $gaps.behind $Now
@@ -986,7 +1038,7 @@ public sealed class TpvGauge {
             }
         }
 
-        if ($st.display['team'] -or $st.phoneOn) {
+        if ($st.display['team'] -or $st.phoneOn -or $st.hudOn) {
             if (-not $st.entries -or ($Now - $st.entriesAt).TotalSeconds -ge 30) {
                 try { $st.entries = (Read-SharedText (Join-Path $dir 'entries.json')) | ConvertFrom-Json; $st.entriesAt = $Now } catch { }
             }
@@ -998,7 +1050,7 @@ public sealed class TpvGauge {
     function Update-RaceInfo($d) {
         $now = Get-Date
         # The list of nearby riders is only read when a gap is displayed.
-        if ($st.display['ahead'] -or $st.display['behind'] -or $st.phoneOn) {
+        if ($st.display['ahead'] -or $st.display['behind'] -or $st.phoneOn -or $st.hudOn) {
             try {
                 $parsed = (Read-SharedText (Join-Path (Split-Path -Parent $FocusFile) 'nearest.json')) | ConvertFrom-Json
                 $gaps = Get-NearestGaps $parsed ([string]$d.name)
@@ -1008,7 +1060,7 @@ public sealed class TpvGauge {
                 $ui.BehindText.Text = Format-GapLine $gaps.behind $behindTrend $gaps.hasBehind
             } catch { <# File is being rewritten: keep the previous values. #> }
         }
-        if ($st.display['attack'] -or $st.display['groups'] -or $st.display['pull'] -or $st.display['team'] -or $st.phoneOn) {
+        if ($st.display['attack'] -or $st.display['groups'] -or $st.display['pull'] -or $st.display['team'] -or $st.phoneOn -or $st.hudOn) {
             try { Update-Tactics $d $now } catch { }
         }
         try {
@@ -1033,13 +1085,13 @@ public sealed class TpvGauge {
                 $ui.ClimbText.Text = Format-Climb (Get-NextClimb $st.profile ([math]::Max(0.0, $routeDone)))
                 if ($st.profile.ContainsKey('length') -and $routeDone -ge [double]$st.profile['length']) {
                     Clear-RouteChart 'Route ended'
-                } elseif (($st.display['routechart'] -or $st.phoneOn)) {
+                } elseif (($st.display['routechart'] -or $st.phoneOn -or $st.hudOn)) {
                     Update-RouteChart $routeDone
                 }
             } elseif ($located = Get-LocatedRoute $d) {
                 $st.roadVersion = -1
                 $ui.ClimbText.Text = Format-Climb (Get-NextClimb $located.profile $located.position)
-                if (($st.display['routechart'] -or $st.phoneOn)) { Update-RouteChart $located.position $located.profile }
+                if (($st.display['routechart'] -or $st.phoneOn -or $st.hudOn)) { Update-RouteChart $located.position $located.profile }
             } elseif ($roads.HasPosition) {
                 # Outside an event the game gives no route position: use the learned roads.
                 Update-RoadDisplay
@@ -1165,6 +1217,7 @@ public sealed class TpvGauge {
             $d = @($text | ConvertFrom-Json)[0]
             $st.focusStamp = $info.LastWriteTimeUtc.Ticks
             if ($age -le 2) { $st.lastFocus = $d }
+            if ($age -le 2 -and $st.hudOn -and $hud -and $hud.Show[6] -and -not $hud.MapOff -and $st.hudWindow -and $st.hudWindow.IsVisible) { try { $hud.SampleAge = $age; [void](Update-HudMap $d 0) } catch { } }
             # Assumption to confirm on a real ride: brakeStrength ranges from 0 to 100.
             if ($d.brakeStrength -is [ValueType]) {
                 $pct = [math]::Max(0, [math]::Min(100, [double]$d.brakeStrength))
@@ -1248,7 +1301,7 @@ public sealed class TpvGauge {
                     $st.rideWork = $(if ($d.avgPower -is [ValueType] -and $d.time -is [ValueType]) { [double]$d.avgPower * [double]$d.time } else { [double]$st.durRide.work })
                     Add-DurabilitySample $st.durRide ([double]$d.power) $durDt $st.rideWork
                     # A ride clock going backwards is a new ride: new rolling averages.
-                    if ($d.time -is [ValueType] -and $null -ne $st.bestGameTime -and $d.time -lt $st.bestGameTime) { $bestTracker.Reset(); for ($b = 0; $b -lt 5; $b++) { $st.inRecord[$b] = $false } }
+                    if ($d.time -is [ValueType] -and $null -ne $st.bestGameTime -and $d.time -lt $st.bestGameTime) { $bestTracker.Reset(); for ($b = 0; $b -lt 5; $b++) { $st.inRecord[$b] = $false; $st.rideMax[$b] = 0 } }
                     if ($d.time -is [ValueType]) { $st.bestGameTime = $d.time }
                     Update-PowerRecords ([double]$d.power)
                     if ($st.durRide.changed -and ($durNow - $st.durSavedAt).TotalSeconds -ge 60) {
@@ -1296,6 +1349,7 @@ public sealed class TpvGauge {
                     $st.phraseWanted = Get-WbalPhrase $wPct
                     $gaugeStatus = $(if ($null -ne $st.emptyAt) { "EMPTY IN $($st.emptyText) at $($st.emptyWatts) W" } elseif ($wPct -lt 99.5) { 'RECOVERING' } else { 'FULL' })
                     $wbalDial.SetValues([double]$wPct, [double]($st.wbal.value / 1000), [double](100 * $st.wbal.lowest / $st.wbal.wPrime), [double]($st.wbal.drop / 1000), [double]($st.wbal.maxDrop / 1000), [double]$gaugeStart, [string]$gaugeStatus)
+                    if ($st.hudOn) { $hudWbalDial.SetValues([double]$wPct, [double]($st.wbal.value / 1000), [double](100 * $st.wbal.lowest / $st.wbal.wPrime), [double]($st.wbal.drop / 1000), [double]($st.wbal.maxDrop / 1000), [double]$gaugeStart, [string]$gaugeStatus) }
                     # Below CP W' refills toward what fatigue allows; "full" = 95 % of that, at the 5 s average power.
                     $capJ = [double]$st.wbal.wPrime * $fatigue
                     if ($null -ne $st.emptyAt) {
@@ -1318,7 +1372,9 @@ public sealed class TpvGauge {
                     $hold1 = 5 * [math]::Round(($cpNow + $st.wbal.value / 60) / 5)
                     $hold5 = 5 * [math]::Round(($cpNow + $st.wbal.value / 300) / 5)
                     $wbalDial.SetContext([double](100 * $fatigue), $emptySeconds, [double]$st.emptyWatts, [double]$st.fullSeconds, [double]$hold1, [double]$hold5, [bool]$st.display['wbaldetails'])
+                    if ($st.hudOn) { $hudWbalDial.SetContext([double](100 * $fatigue), $emptySeconds, [double]$st.emptyWatts, [double]$st.fullSeconds, [double]$hold1, [double]$hold5, [bool]$st.display['wbaldetails']) }
                     $wbalDial.SetBlink([bool]((Get-Date).Millisecond -lt 500))
+                    if ($st.hudOn) { $hudWbalDial.SetBlink([bool]((Get-Date).Millisecond -lt 500)) }
                     $st.phoneWbal = [ordered]@{
                         pct = [math]::Round($wPct, 1); kj = [math]::Round($st.wbal.value / 1000, 1); cap = [math]::Round(100 * $fatigue, 1)
                         empty = $(if ([double]::IsNaN($emptySeconds)) { $null } else { [math]::Round($emptySeconds) }); emptyW = [int]$st.emptyWatts
@@ -1334,6 +1390,7 @@ public sealed class TpvGauge {
                     $ui.WbalChartText.Foreground = $valueWhite
                     $ui.WdropText.Text = '--'
                     $wbalDial.ShowMessage('Your rider only')
+                    if ($st.hudOn) { $hudWbalDial.ShowMessage('Your rider only') }
                     $st.phoneWbal = $null
                     $st.phraseWanted = ''
                     $ui.WbalHint.Text = ''
@@ -1352,7 +1409,7 @@ public sealed class TpvGauge {
                     $ui.WkgText.Foreground = $(if ($null -ne $riderKg) { $power30Brush } else { $valueWhite })
                     $dialAverage = $(if ($power30Result) { [double]$power30Result.average } else { [double]::NaN })
                     $dialWkg = $(if ($null -ne $riderKg -and $riderKg -gt 0 -and -not [double]::IsNaN($dialAverage)) { $dialAverage / $riderKg } else { [double]::NaN })
-                    if ($st.display['powerdial']) { $powerDial.SetValues([double]$d.power, [double]$ftpUsed, [double]$dialAverage, [double]$dialWkg) }
+                    if ($st.display['powerdial'] -or $st.hudOn) { $powerDial.SetValues([double]$d.power, [double]$ftpUsed, [double]$dialAverage, [double]$dialWkg); $hudPowerDial.SetValues([double]$d.power, [double]$ftpUsed, [double]$dialAverage, [double]$dialWkg) }
                     $st.phoneDial = @{ avg30 = $(if ([double]::IsNaN($dialAverage)) { $null } else { [math]::Round($dialAverage) }); wkg = $(if ([double]::IsNaN($dialWkg)) { $null } else { [math]::Round($dialWkg, 2) }) }
                     $ui.KjText.Text = Format-RideKj $st.ride
                     $ui.WbalMinText.Text = Format-RideWbalMin $st.ride
@@ -1497,14 +1554,15 @@ public sealed class TpvGauge {
   <Border Background="#F50B1A52" BorderBrush="#4F76F5" BorderThickness="1.5" CornerRadius="10" Padding="10">
     <DockPanel>
     <!-- Stays visible while the menu scrolls. -->
-    <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
+    <Grid x:Name="MenuHeader" DockPanel.Dock="Top" Margin="0,0,0,6" Background="Transparent" Cursor="SizeAll" ToolTip="Drag to move the menu. Double-click: back beside the widget">
       <TextBlock Text="SETTINGS" FontSize="13" FontWeight="Bold" VerticalAlignment="Center" Margin="2,0,0,0"/>
       <Button x:Name="CloseMenuButton" AutomationProperties.Name="Close settings" ToolTip="Close" Content="&#x2715;" FontFamily="Segoe UI Symbol" FontSize="14" Width="34" Height="28" HorizontalAlignment="Right"/>
     </Grid>
-    <UniformGrid x:Name="TabGrid" DockPanel.Dock="Top" Rows="1" Columns="4" Height="30" Margin="0,0,0,8">
+    <UniformGrid x:Name="TabGrid" DockPanel.Dock="Top" Rows="1" Columns="5" Height="30" Margin="0,0,0,8">
       <Button Tag="display" AutomationProperties.Name="Tab display" Content="DISPLAY" FontSize="10.5"/>
       <Button Tag="layout" AutomationProperties.Name="Tab layout" Content="LAYOUT" FontSize="10.5"/>
       <Button Tag="rider" AutomationProperties.Name="Tab rider" Content="RIDER" FontSize="10.5"/>
+      <Button Tag="hud" AutomationProperties.Name="Tab game HUD" Content="HUD" FontSize="10.5"/>
       <Button Tag="other" AutomationProperties.Name="Tab other" Content="OTHER" FontSize="10.5"/>
     </UniformGrid>
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
@@ -1619,6 +1677,7 @@ public sealed class TpvGauge {
         <RepeatButton x:Name="EmptyMoreButton" Grid.Column="2" AutomationProperties.Name="Refresh time left slower" Content="+"/>
       </Grid>
       </StackPanel>
+      <StackPanel x:Name="TabHud" Visibility="Collapsed"/>
       <StackPanel x:Name="TabOther" Visibility="Collapsed">
       <TextBlock Text="BANNER SIZE" FontSize="12" FontWeight="Bold" Margin="2,0,0,4"/>
       <Grid x:Name="BannerRow" Height="30" Margin="0,0,0,8" Background="Transparent" ToolTip="Edit layout: drag the banner to place it">
@@ -1748,6 +1807,12 @@ public sealed class TpvGauge {
         if ($st.phraseHwnd -eq [IntPtr]::Zero) { return }
         $wanted = $(if ($st.hidden -or -not $st.display['wbaltalk'] -or $st.dataState -ne 'live') { $null } else { $st.phraseWanted })
         $text = $(if ($wanted) { $wanted.text } else { '' })
+        if ($hud) {
+            $inHud = $st.hudOn -and $st.hudShow[15] -and $st.hudWindow -and $st.hudWindow.IsVisible
+            $hudText = $(if ($inHud) { $text } else { '' })
+            if ($hud.PhraseText -ne $hudText) { $hud.PhraseText = $hudText; if ($wanted) { $hud.PhraseBrush = $wanted.brush }; $hud.Refresh() }
+            if ($inHud) { $text = '' }
+        }
         if ($text -ne $st.phraseShown) {
             $st.phraseShown = $text
             $phraseLabel.Text = $text
@@ -1793,6 +1858,14 @@ public sealed class TpvGauge {
         $m = Get-WindowBounds $st.menuHwnd
         $mw = $m.Right - $m.Left
         $mh = $m.Bottom - $m.Top
+        if ($st.menuPos) {
+            # Where you put it, kept on the screen it is on.
+            $area = [Windows.Forms.Screen]::FromPoint([Drawing.Point]::new([int]$st.menuPos[0] + 20, [int]$st.menuPos[1] + 10)).WorkingArea
+            $x = [math]::Max([int]$area.Left, [math]::Min([int]$st.menuPos[0], [int]$area.Right - $mw))
+            $y = [math]::Max([int]$area.Top, [math]::Min([int]$st.menuPos[1], [int]$area.Bottom - [math]::Min($mh, 200)))
+            [void][TpvNative]::SetWindowPos($st.menuHwnd, [IntPtr](-1), $x, $y, 0, 0, 0x0011)
+            return
+        }
         $area = [Windows.Forms.Screen]::FromHandle($st.handleHwnd).WorkingArea
         $x = [math]::Max([int]$area.Left, [int]($h.Right - $mw))
         $y = $h.Bottom + 4
@@ -1875,11 +1948,16 @@ public sealed class TpvGauge {
         Update-PanelVisibility
     }
 
+    function Test-SideHidden {
+        if ($st.hidden) { return $true }
+        return [bool]($st.hudOn -and -not $st.hudSideWidgets -and -not $st.move -and $st.hudWindow -and $st.hudWindow.IsVisible)
+    }
     function Update-PanelVisibility {
         # Hide the content only: the windows stay in place and clicks still pass through them.
+        $hideAll = Test-SideHidden
         foreach ($part in $parts) {
             if (-not $part.active) { continue }
-            $show = (-not $st.hidden) -and ($st.move -or $part.panel.VisibleCount -gt 0)
+            $show = (-not $hideAll) -and ($st.move -or $part.panel.VisibleCount -gt 0)
             $part.root.Visibility = $(if ($show) { 'Visible' } else { 'Hidden' })
         }
     }
@@ -1924,9 +2002,11 @@ public sealed class TpvGauge {
         @{ group = 'TACTICS'; key = 'groups'; label = 'Groups ahead / behind' },
         @{ group = 'TACTICS'; key = 'pull'; label = 'Time at the front' },
         @{ group = 'TACTICS'; key = 'team'; label = 'Teammates' },
+        @{ group = 'GAME HUD'; key = 'hud'; label = 'Game HUD layout (full window)' },
         @{ group = 'MUSIC'; key = 'music'; label = 'Music controls' },
         @{ group = 'MUSIC'; key = 'musictitle'; label = 'Song title' }
     )
+    if (-not $hudFeature) { $displayItems = @($displayItems | Where-Object { $_.key -ne 'hud' }) }
 
     function Update-SizeLabel { $scaleLabel.Text = "$([int]$parts[0].width) x $([int]$parts[0].height)" }
 
@@ -2244,11 +2324,20 @@ public sealed class TpvGauge {
     $st.cpForced = 0.0
     # Durability: -1 = AUTO (learned from your rides), else a fraction per 1000 kJ. durability.json is personal.
     $st.durForced = -1.0
+    $st.hudShow = [bool[]]@($true, $true, $true, $true, $true, $true, $true, $true, $true, $true, $true, $false, $false, $false, $false, $true, $true)
+    $st.hudSize = [double[]]@(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
+    $st.hudOffX = [double[]]::new(17); $st.hudOffY = [double[]]::new(17); $st.hudW = [double[]](@(1.0) * 17); $st.hudH = [double[]](@(1.0) * 17)
+    $st.hudStats = [string[]]@('time', 'ride', 'dist', 'speed', 'climb', 'avgspeed', 'tss', 'work')
+    $st.hudStrip = [string[]]@('next', 'draft', 'wkg', 'brake', 'torque', 'slope', 'headwind', 'zone', 'ahead', 'behind', '', '', '', '', '', '')
+    $st.hudSat = $true
+    $st.hudSideWidgets = $true
+    $st.sideHiddenNow = $false
     # ---- 30-day power bests, from the game's ride files on this PC ----
     $bests = New-Object TpvBests
     $bestTracker = New-Object TpvBestTracker
     $st.bestsCache = Join-Path $PSScriptRoot 'power-bests.txt'
     $st.sessionBest = New-Object 'double[]' 5
+    $st.rideMax = New-Object 'double[]' 5
     $st.inRecord = New-Object 'bool[]' 5
     $st.recordFrom = New-Object 'double[]' 5
     $st.recordParty = New-Object 'int[]' 5
@@ -2266,6 +2355,7 @@ public sealed class TpvGauge {
         for ($i = 0; $i -lt 5; $i++) {
             $v = [double]$cur[$i]
             if ([double]::IsNaN($v)) { continue }
+            if ($v -gt $st.rideMax[$i]) { $st.rideMax[$i] = $v }
             $ref = Get-Best30 $i
             if ($v -gt $ref + 0.5) {
                 $st.sessionBest[$i] = $v
@@ -2322,15 +2412,31 @@ public sealed class TpvGauge {
         for ($i = 0; $i -lt 5; $i++) {
             $ref = Get-Best30 $i
             $box = $ui["Best30Text$($i + 1)"]
-            if ($ref -le 0) { $box.Text = '--'; continue }
+            if ($ref -le 0) { $box.Text = '--'; $ui["Best30Fill$($i + 1)"].Width = 0; $ui["Best30Ride$($i + 1)"].Text = ''; $ui["Best30Ref$($i + 1)"].Text = '--'; $ui["Best30Now$($i + 1)"].Visibility = 'Collapsed'; continue }
             $when = $(if ($st.sessionBest[$i] -ge [double]$bests.Best[$i] -and $st.sessionBest[$i] -gt 0) { 'today' } else { $bests.BestDate[$i].ToString('d MMM', $inv) })
+            $ride = $(if ($st.rideMax[$i] -gt 0) { "  |  ride $([int][math]::Round(100 * $st.rideMax[$i] / $ref)) %" } else { '' })
             $now = $(if (-not [double]::IsNaN([double]$cur[$i])) { "  |  now $([int][math]::Round(100 * $cur[$i] / $ref)) %" } else { '' })
-            $box.Text = "$([int][math]::Round($ref)) W  |  $when$now"
+            $box.Text = "$([int][math]::Round($ref)) W  |  $when$ride$now"
             $box.Foreground = $(if ($st.inRecord[$i] -and $st.recordFrom[$i] -gt 0) { $recordBrush } else { $valueWhite })
+            # The gauge: filled to this ride's best in % of the 30-day best (gold at a new best), white mark = now.
+            $n = $i + 1
+            $tw = [double]$ui["Best30Track$n"].ActualWidth
+            $rp = $(if ($st.rideMax[$i] -gt 0) { $st.rideMax[$i] / $ref } else { 0 })
+            $ui["Best30Fill$n"].Width = [math]::Max(0, $tw * [math]::Min(1, $rp))
+            $ui["Best30Fill$n"].Background = $(if ($rp -ge 0.995) { $recordBrush } else { $best30FillBrush })
+            $ui["Best30Ride$n"].Text = $(if ($st.rideMax[$i] -gt 0) { "$([int][math]::Round($st.rideMax[$i])) W  $([int][math]::Round(100 * $rp)) %" } else { '' })
+            $ui["Best30Ride$n"].Foreground = $(if ($rp -ge 0.995) { $best30DarkBrush } else { $valueWhite })
+            $ui["Best30Ref$n"].Text = "$([int][math]::Round($ref)) W  $when"
+            if (-not [double]::IsNaN([double]$cur[$i]) -and $tw -gt 0) {
+                $ui["Best30Now$n"].Margin = [Windows.Thickness]::new([math]::Max(0, $tw * [math]::Min(1, $cur[$i] / $ref) - 1.5), 0, 0, 0)
+                $ui["Best30Now$n"].Visibility = 'Visible'
+            } else { $ui["Best30Now$n"].Visibility = 'Collapsed' }
         }
         $ui.Best30Note.Text = $(if (-not $bests.Done) { 'reading your rides...' } elseif ($bests.Error) { 'ride files unreadable' } elseif ($bests.Rides -eq 0) { 'no ride in 30 days yet' } else { "$($bests.Rides) rides" })
     }
     $recordBrush = New-FrozenBrush '#FFD54A'
+    $best30FillBrush = New-FrozenBrush '#2F5BD6'
+    $best30DarkBrush = New-FrozenBrush '#06103A'
 
     $st.durPath = Join-Path $PSScriptRoot 'durability.json'
     $st.durProfile = Read-DurabilityProfile $st.durPath
@@ -2439,11 +2545,12 @@ public sealed class TpvGauge {
     # ---- tabs ----
     $st.menuTab = 'display'
     function Set-MenuTab([string]$Name) {
-        if ($Name -notin 'display', 'layout', 'rider', 'other') { $Name = 'display' }
+        if ($Name -notin 'display', 'layout', 'rider', 'hud', 'other' -or ($Name -eq 'hud' -and -not $hudFeature)) { $Name = 'display' }
         $st.menuTab = $Name
-        foreach ($pair in @(@('display', 'TabDisplay'), @('layout', 'TabLayout'), @('rider', 'TabRider'), @('other', 'TabOther'))) {
+        foreach ($pair in @(@('display', 'TabDisplay'), @('layout', 'TabLayout'), @('rider', 'TabRider'), @('hud', 'TabHud'), @('other', 'TabOther'))) {
             $menu.FindName($pair[1]).Visibility = $(if ($pair[0] -eq $Name) { 'Visible' } else { 'Collapsed' })
         }
+        if ($Name -eq 'hud' -and (Get-Command Update-HudTab -ErrorAction SilentlyContinue)) { Update-HudTab }
         foreach ($button in $menu.FindName('TabGrid').Children) {
             $on = ([string]$button.Tag -eq $Name)
             $button.FontWeight = $(if ($on) { 'Bold' } else { 'Normal' })
@@ -2595,6 +2702,21 @@ public sealed class TpvGauge {
             if ($null -eq $saved.display.bestparty) { $st.display['bestparty'] = $true }
             # Added in 2.7.1.
             if ($null -eq $saved.display.highlights) { $st.display['highlights'] = $true }
+            # The game HUD layout: modules shown, their sizes, and the values in the stats and the strip.
+            if ($saved.hudShow -and @($saved.hudShow).Count -ge 10) { $i = 0; foreach ($v in @($saved.hudShow)) { if ($i -lt 17) { $st.hudShow[$i] = [bool]$v }; $i++ } }
+            if ($saved.hudSize -and @($saved.hudSize).Count -ge 10) { $i = 0; foreach ($v in @($saved.hudSize)) { if ($i -lt 17) { $st.hudSize[$i] = [math]::Max(0.5, [math]::Min(2.0, [double]$v)) }; $i++ } }
+            if ($saved.hudW -and $saved.hudH) {
+                $i = 0; foreach ($v in @($saved.hudW)) { if ($i -lt 17) { $st.hudW[$i] = [math]::Max(0.4, [math]::Min(3.0, [double]$v)) }; $i++ }
+                $i = 0; foreach ($v in @($saved.hudH)) { if ($i -lt 17) { $st.hudH[$i] = [math]::Max(0.4, [math]::Min(3.0, [double]$v)) }; $i++ }
+            }
+            if ($saved.hudOffX -and $saved.hudOffY) {
+                $i = 0; foreach ($v in @($saved.hudOffX)) { if ($i -lt 17) { $st.hudOffX[$i] = [math]::Max(-1920, [math]::Min(1920, [double]$v)) }; $i++ }
+                $i = 0; foreach ($v in @($saved.hudOffY)) { if ($i -lt 17) { $st.hudOffY[$i] = [math]::Max(-1010, [math]::Min(1010, [double]$v)) }; $i++ }
+            }
+            if ($saved.hudStats -and @($saved.hudStats).Count -eq 8) { $st.hudStats = [string[]]@($saved.hudStats | ForEach-Object { [string]$_ }) }
+            if ($null -ne $saved.hudSat) { $st.hudSat = [bool]$saved.hudSat }
+            if ($null -ne $saved.hudSide) { $st.hudSideWidgets = [bool]$saved.hudSide }
+            if ($saved.hudStrip -and @($saved.hudStrip).Count -ge 5) { $i = 0; foreach ($v in @($saved.hudStrip)) { if ($i -lt 16) { $st.hudStrip[$i] = [string]$v }; $i++ } }
             if ($null -ne $saved.vamRefresh -and [double]$saved.vamRefresh -ge 0 -and [double]$saved.vamRefresh -le 60) { $st.vamRefresh = [double]$saved.vamRefresh }
             if ($null -ne $saved.ftpForced -and [double]$saved.ftpForced -ge 50 -and [double]$saved.ftpForced -le 1000) { $st.ftpForced = [double]$saved.ftpForced }
             if ($null -ne $saved.cpForced -and [double]$saved.cpForced -ge 50 -and [double]$saved.cpForced -le 1000) { $st.cpForced = [double]$saved.cpForced }
@@ -2611,6 +2733,7 @@ public sealed class TpvGauge {
             if ($saved.profiles) { foreach ($property in $saved.profiles.PSObject.Properties) { $st.profiles[$property.Name] = $property.Value } }
             if ($saved.profile) { $st.layoutProfile = [string]$saved.profile }
             if ($saved.menuTab) { $st.menuTab = [string]$saved.menuTab }
+            if ($saved.menuPos -and @($saved.menuPos).Count -eq 2) { $st.menuPos = @([int]$saved.menuPos[0], [int]$saved.menuPos[1]) }
             if ($null -ne $saved.partsLocked) { $st.partsLocked = [bool]$saved.partsLocked }
             if ($null -ne $saved.phoneOn) { $st.phoneWanted = [bool]$saved.phoneOn }
             if ($saved.scale) { $st.scale = [double]$saved.scale }
@@ -2704,7 +2827,7 @@ public sealed class TpvGauge {
         $besideRow = @()
         $blockSize = @()
         foreach ($part in $parts) { $fullRow += @($part.panel.GetFullKeys()); $besideRow += @($part.panel.GetBesideKeys()); $blockSize += @($part.panel.GetGrowList()) }
-        $json = @{ profiles = $st.profiles; profile = $st.layoutProfile; menuTab = $st.menuTab; partsLocked = [bool]$st.partsLocked; phoneOn = [bool]$st.phoneWanted; blockSize = $blockSize; ftpForced = $st.ftpForced; wForced = $st.wForced; cpForced = $st.cpForced; durForced = $st.durForced; emptyRefresh = $st.emptyRefresh; alertX = $st.alertX; alertCenterY = $st.alertY; alertScale = $st.alertScale; routeSpan = $st.routeSpan; bgOpacity = $st.bgOpacity; vamRefresh = $st.vamRefresh; fullRow = $fullRow; besideRow = $besideRow; display = $st.display; preset = $st.preset; width = $parts[0].width; height = $parts[0].height; order = @($blocks.GetOrder()); partCount = $st.partCount; extra = $extra } | ConvertTo-Json -Depth 8
+        $json = @{ profiles = $st.profiles; profile = $st.layoutProfile; menuTab = $st.menuTab; menuPos = $st.menuPos; partsLocked = [bool]$st.partsLocked; phoneOn = [bool]$st.phoneWanted; blockSize = $blockSize; ftpForced = $st.ftpForced; wForced = $st.wForced; cpForced = $st.cpForced; durForced = $st.durForced; emptyRefresh = $st.emptyRefresh; alertX = $st.alertX; alertCenterY = $st.alertY; alertScale = $st.alertScale; routeSpan = $st.routeSpan; bgOpacity = $st.bgOpacity; vamRefresh = $st.vamRefresh; hudShow = @($st.hudShow); hudSize = @($st.hudSize); hudOffX = @($st.hudOffX); hudOffY = @($st.hudOffY); hudW = @($st.hudW); hudH = @($st.hudH); hudSat = [bool]$st.hudSat; hudSide = [bool]$st.hudSideWidgets; hudStats = @($st.hudStats); hudStrip = @($st.hudStrip); fullRow = $fullRow; besideRow = $besideRow; display = $st.display; preset = $st.preset; width = $parts[0].width; height = $parts[0].height; order = @($blocks.GetOrder()); partCount = $st.partCount; extra = $extra } | ConvertTo-Json -Depth 8
         Write-FileSafely $settingsPath $json
     }
 
@@ -2749,6 +2872,31 @@ public sealed class TpvGauge {
     $menu.add_SourceInitialized({
         $st.menuHwnd = (New-Object Windows.Interop.WindowInteropHelper($menu)).Handle
         Set-ToolWindow $st.menuHwnd
+    })
+    # Moving the menu by its title bar (the menu never takes the focus, so it follows the cursor itself).
+    $menuHeader = $menu.FindName('MenuHeader')
+    $menuHeader.add_MouseLeftButtonDown({
+        if ($args[1].ClickCount -eq 2) { $st.menuPos = $null; $st.menuDrag = $null; Set-MenuPosition; Save-WidgetSettings; return }
+        $c = New-Object TpvNative+POINT
+        [void][TpvNative]::GetCursorPos([ref]$c)
+        $r = Get-WindowBounds $st.menuHwnd
+        $st.menuDrag = @{ x = $c.X; y = $c.Y; left = $r.Left; top = $r.Top }
+        [void]$args[0].CaptureMouse()
+        $args[1].Handled = $true
+    })
+    $menuHeader.add_MouseMove({
+        if (-not $st.menuDrag) { return }
+        $c = New-Object TpvNative+POINT
+        [void][TpvNative]::GetCursorPos([ref]$c)
+        [void][TpvNative]::SetWindowPos($st.menuHwnd, [IntPtr](-1), ($st.menuDrag.left + $c.X - $st.menuDrag.x), ($st.menuDrag.top + $c.Y - $st.menuDrag.y), 0, 0, 0x0011)
+    })
+    $menuHeader.add_MouseLeftButtonUp({
+        if (-not $st.menuDrag) { return }
+        $st.menuDrag = $null
+        $args[0].ReleaseMouseCapture()
+        $r = Get-WindowBounds $st.menuHwnd
+        $st.menuPos = @([int]$r.Left, [int]$r.Top)
+        Save-WidgetSettings
     })
 
     $handleButton.add_PreviewMouseLeftButtonDown({
@@ -2940,7 +3088,7 @@ public sealed class TpvGauge {
         $now = Get-Date
         foreach ($part in $parts) {
             if (-not $part.plus) { continue }
-            if (-not $part.active -or $st.hidden) {
+            if (-not $part.active -or (Test-SideHidden)) {
                 if ($part.grip -and $part.grip.IsVisible) { $part.grip.Hide() }
                 if ($part.plus.IsVisible) { $part.plus.Hide() }
                 $part.gripAt = ''; $part.plusAt = ''
@@ -3329,6 +3477,810 @@ public sealed class TpvGauge {
     $phoneButton = $menu.FindName('PhoneButton')
     $phonePanel = $menu.FindName('PhonePanel')
     $phoneInfo = $menu.FindName('PhoneInfo')
+    $hudModuleNames = [TpvHud]::Names
+    # The minimap and the nearest riders list are retired: the game's own ones stay, ours cost too much.
+    $hudRetired = @(6, 8)
+    $hudValueNames = [ordered]@{ '' = '(empty)'; time = 'Time of day'; ride = 'Ride time'; dist = 'Distance'; speed = 'Speed'; climb = 'Climbed'; avgspeed = 'Average speed'; tss = 'TSS'; work = 'Work (kJ)'
+        next = 'Next point / finish'; finish = 'To the finish'; draft = 'Draft'; wkg = 'W/kg'; brake = 'Brake'; torque = 'Torque'; power = 'Power'; avgpower = 'Average power'; np = 'Normalized power'
+        maxpower = 'Max power'; hr = 'Heart rate'; cadence = 'Cadence'; slope = 'Slope'; wbal = "W'bal %"; lap = 'Lap'; gear = 'Virtual gear'; power30 = 'Power 30 s'; vam = 'VAM 30 s'; ahead = 'Gap ahead'; behind = 'Gap behind'
+        avgcad = 'Average cadence'; maxcad = 'Max cadence'; avghr = 'Average heart rate'; maxhr = 'Max heart rate'; pctftp = 'Power % FTP'; zone = 'Power zone'; ifactor = 'Intensity factor (IF)'
+        wbalkj = "W'bal kJ"; wind = 'Wind speed'; headwind = 'Head / tail wind'; alt = 'Altitude'; pos = 'Position'; eventdist = 'Event distance done'; progress = 'Event progress %'; eta = 'Time to the finish'
+        pb0 = '30-day best 5 s + ride %'; pb1 = '30-day best 30 s + ride %'; pb2 = '30-day best 1 min + ride %'; pb3 = '30-day best 5 min + ride %'; pb4 = '30-day best 20 min + ride %' }
+    function New-HudTitle([string]$Text) {
+        $tb = New-Object Windows.Controls.TextBlock
+        $tb.Text = $Text; $tb.FontSize = 12; $tb.FontWeight = 'Bold'; $tb.Margin = [Windows.Thickness]::new(2, 8, 0, 4)
+        return $tb
+    }
+    function New-HudChoice([string]$Selected, [string]$List, [int]$Index) {
+        $box = New-Object Windows.Controls.ComboBox
+        $box.Height = 24; $box.FontSize = 11; $box.Margin = [Windows.Thickness]::new(1)
+        foreach ($k in $hudValueNames.Keys) {
+            $item = New-Object Windows.Controls.ComboBoxItem
+            $item.Content = $hudValueNames[$k]; $item.Tag = $k
+            [void]$box.Items.Add($item)
+            if ($k -eq $Selected) { $box.SelectedItem = $item }
+        }
+        $box.Tag = "$List|$Index"
+        $box.add_SelectionChanged({
+            $parts = ([string]$args[0].Tag).Split('|')
+            $key = [string]$args[0].SelectedItem.Tag
+            if ($parts[0] -eq 'stats') { $st.hudStats[[int]$parts[1]] = $key } else { $st.hudStrip[[int]$parts[1]] = $key }
+            Save-WidgetSettings
+        })
+        return $box
+    }
+    $st.hudUi = $null
+    $st.hudSyncing = $false
+    $hudBrushes = @{ hot = [Windows.Media.BrushConverter]::new().ConvertFromString('#FFD54A'); dark = [Windows.Media.BrushConverter]::new().ConvertFromString('#06103A'); soft = [Windows.Media.BrushConverter]::new().ConvertFromString('#9DBBFF') }
+    function New-HudButton([string]$Text) {
+        $btn = New-Object Windows.Controls.Button
+        $btn.Height = 28; $btn.Margin = [Windows.Thickness]::new(1, 2, 1, 2); $btn.Content = $Text; $btn.FontSize = 11
+        return $btn
+    }
+    function Set-HudHot($Button, [bool]$Hot) {
+        if ($Hot) { $Button.Background = $hudBrushes.hot; $Button.Foreground = $hudBrushes.dark; $Button.FontWeight = 'Bold' }
+        else { $Button.ClearValue([Windows.Controls.Control]::BackgroundProperty); $Button.ClearValue([Windows.Controls.Control]::ForegroundProperty); $Button.ClearValue([Windows.Controls.Control]::FontWeightProperty) }
+    }
+    # One small "- 100 % +" with its name above, for the selected part.
+    function New-HudStepper([string]$Name, [string]$Key, [double]$Low, [double]$High) {
+        $box = New-Object Windows.Controls.StackPanel
+        $title = New-Object Windows.Controls.TextBlock
+        $title.Text = $Name; $title.FontSize = 9.5; $title.HorizontalAlignment = 'Center'; $title.Foreground = $hudBrushes.soft
+        $row = New-Object Windows.Controls.Grid
+        foreach ($wd in '22', '*', '22') { $c = New-Object Windows.Controls.ColumnDefinition; $c.Width = [Windows.GridLengthConverter]::new().ConvertFromString($wd); $row.ColumnDefinitions.Add($c) }
+        $value = New-Object Windows.Controls.TextBlock
+        $value.FontSize = 11; $value.FontWeight = 'Bold'; $value.HorizontalAlignment = 'Center'; $value.VerticalAlignment = 'Center'
+        [Windows.Controls.Grid]::SetColumn($value, 1)
+        foreach ($pair in @(@([string][char]0x2212, 0, -0.05), @('+', 2, 0.05))) {
+            $btn = New-Object Windows.Controls.Primitives.RepeatButton
+            $btn.Content = $pair[0]; $btn.Height = 24; $btn.Delay = 400; $btn.Interval = 120; $btn.Padding = [Windows.Thickness]::new(0)
+            $btn.Tag = @{ key = $Key; step = [double]$pair[2]; value = $value; low = $Low; high = $High }
+            $btn.add_Click({
+                $tag = $args[0].Tag
+                $arr = $st[$tag.key]
+                $arr[$st.hudPick] = [math]::Round([math]::Max($tag.low, [math]::Min($tag.high, $arr[$st.hudPick] + $tag.step)), 2)
+                $tag.value.Text = "$([int][math]::Round(100 * $arr[$st.hudPick])) %"
+                $st.hudSizeChanged = $true
+                if ($hud) { Update-HudData }
+            })
+            [Windows.Controls.Grid]::SetColumn($btn, [int]$pair[1])
+            [void]$row.Children.Add($btn)
+        }
+        [void]$row.Children.Add($value)
+        [void]$box.Children.Add($title); [void]$box.Children.Add($row)
+        $box.Margin = [Windows.Thickness]::new(1, 0, 1, 0)
+        $st.hudUi.steppers += @{ key = $Key; value = $value }
+        return $box
+    }
+    # The values the stats and the top strip show: only built the first time they are opened (many lists).
+    function Build-HudValues {
+        $p = $st.hudUi.values
+        $p.Children.Clear()
+        [void]$p.Children.Add((New-HudTitle 'STATS, TOP LEFT  (8 places)'))
+        $grid = New-Object Windows.Controls.Primitives.UniformGrid
+        $grid.Columns = 2
+        for ($i = 0; $i -lt 8; $i++) { [void]$grid.Children.Add((New-HudChoice ([string]$st.hudStats[$i]) 'stats' $i)) }
+        [void]$p.Children.Add($grid)
+        [void]$p.Children.Add((New-HudTitle 'TOP STRIP  (up to 16 places, left to right; (empty) = left out)'))
+        $grid = New-Object Windows.Controls.Primitives.UniformGrid
+        $grid.Columns = 2
+        for ($i = 0; $i -lt 16; $i++) { [void]$grid.Children.Add((New-HudChoice ([string]$st.hudStrip[$i]) 'strip' $i)) }
+        [void]$p.Children.Add($grid)
+        $st.hudUi.valuesBuilt = $true
+    }
+    if (-not $hudFeature) {
+        $tabGrid = $menu.FindName('TabGrid')
+        foreach ($c in @($tabGrid.Children)) { if ([string]$c.Tag -eq 'hud') { $c.Visibility = 'Collapsed' } }
+        $tabGrid.Columns = 4
+    }
+    function Build-HudTab {
+        $panel = $menu.FindName('TabHud')
+        $panel.Children.Clear()
+        $ui = @{ steppers = @(); checks = @(); valuesBuilt = $false }
+        $st.hudUi = $ui
+        # On / off, and the widgets beside it.
+        $top = New-Object Windows.Controls.Primitives.UniformGrid
+        $top.Columns = 2
+        $ui.on = New-HudButton ''
+        $ui.on.ToolTip = 'A full HUD over the game window, placed like the game''s own'
+        $ui.on.add_Click({ $st.display['hud'] = -not $st.display['hud']; Save-WidgetSettings; Update-HudTab; Sync-DisplayChecks })
+        $ui.side = New-HudButton ''
+        $ui.side.ToolTip = 'While the HUD is on the game: keep your usual widgets beside it, or only the HUD'
+        $ui.side.add_Click({ $st.hudSideWidgets = -not $st.hudSideWidgets; Save-WidgetSettings; Update-PanelVisibility; $st.sideHiddenNow = Test-SideHidden; Update-HudTab })
+        [void]$top.Children.Add($ui.on); [void]$top.Children.Add($ui.side)
+        [void]$panel.Children.Add($top)
+        # Editing right on the game (the how-to shows on the game itself).
+        $ui.edit = New-HudButton ''
+        $ui.edit.Height = 32; $ui.edit.FontSize = 12
+        $ui.edit.ToolTip = 'On the game: drag = move, yellow edges = width / height, wheel = size, right-click = hide / show, double-click = as it was'
+        $ui.edit.add_Click({ Set-HudEditing (-not $st.hudEditing); Update-HudTab })
+        [void]$panel.Children.Add($ui.edit)
+        # The selected part: the last one clicked on the game, or picked here.
+        $ui.pick = New-Object Windows.Controls.ComboBox
+        $ui.pick.Height = 26; $ui.pick.Margin = [Windows.Thickness]::new(1, 6, 1, 2); $ui.pick.FontSize = 11
+        $ui.pick.ToolTip = 'The part to set: click one on the game while editing, or pick it here'
+        for ($i = 0; $i -lt 17; $i++) { $pi = New-Object Windows.Controls.ComboBoxItem; $pi.Content = $hudModuleNames[$i]; if ($hudRetired -contains $i) { $pi.Visibility = 'Collapsed' }; [void]$ui.pick.Items.Add($pi) }
+        $ui.pick.add_SelectionChanged({
+            if ($st.hudSyncing -or $args[0].SelectedIndex -lt 0) { return }
+            $st.hudPick = $args[0].SelectedIndex
+            if ($hud) { $hud.Selected = $st.hudPick; $hud.Refresh() }
+            Update-HudTab
+        })
+        [void]$panel.Children.Add($ui.pick)
+        $steps = New-Object Windows.Controls.Primitives.UniformGrid
+        $steps.Columns = 3
+        [void]$steps.Children.Add((New-HudStepper 'SIZE' 'hudSize' 0.5 2.0))
+        [void]$steps.Children.Add((New-HudStepper 'WIDTH' 'hudW' 0.4 3.0))
+        [void]$steps.Children.Add((New-HudStepper 'HEIGHT' 'hudH' 0.4 3.0))
+        [void]$panel.Children.Add($steps)
+        $acts = New-Object Windows.Controls.Primitives.UniformGrid
+        $acts.Columns = 2
+        $ui.vis = New-HudButton ''
+        $ui.vis.add_Click({ $st.hudShow[$st.hudPick] = -not $st.hudShow[$st.hudPick]; Save-WidgetSettings; if ($hud) { Update-HudData }; Update-HudTab })
+        $back = New-HudButton 'As it was'
+        $back.ToolTip = 'This part back to its usual place, size and shape'
+        $back.add_Click({ $i = $st.hudPick; $st.hudSize[$i] = 1.0; $st.hudW[$i] = 1.0; $st.hudH[$i] = 1.0; $st.hudOffX[$i] = 0; $st.hudOffY[$i] = 0; $st.hudSizeChanged = $true; if ($hud) { Update-HudData }; Update-HudTab })
+        [void]$acts.Children.Add($ui.vis); [void]$acts.Children.Add($back)
+        [void]$panel.Children.Add($acts)
+        $sat = New-Object Windows.Controls.CheckBox
+        $sat.Content = "Map: the game's island picture (else satellite)"; $sat.IsChecked = [bool]$st.hudSat; $sat.FontSize = 11; $sat.Margin = [Windows.Thickness]::new(2, 4, 0, 2)
+        $sat.add_Click({ $st.hudSat = [bool]$args[0].IsChecked; Save-WidgetSettings; if ($hud) { $hud.Satellite = $st.hudSat; $hud.Refresh() } })
+        [void]$panel.Children.Add($sat)
+        # Folded sections: every part (ticked when shown), and the values shown.
+        $folds = New-Object Windows.Controls.Primitives.UniformGrid
+        $folds.Columns = 2; $folds.Margin = [Windows.Thickness]::new(0, 4, 0, 0)
+        $ui.partsBtn = New-HudButton ''
+        $ui.partsBtn.add_Click({ $st.hudPartsOpen = -not $st.hudPartsOpen; Update-HudTab })
+        $ui.valuesBtn = New-HudButton ''
+        $ui.valuesBtn.add_Click({ $st.hudValuesOpen = -not $st.hudValuesOpen; if ($st.hudValuesOpen -and -not $st.hudUi.valuesBuilt) { Build-HudValues }; Update-HudTab })
+        [void]$folds.Children.Add($ui.partsBtn); [void]$folds.Children.Add($ui.valuesBtn)
+        [void]$panel.Children.Add($folds)
+        $ui.parts = New-Object Windows.Controls.StackPanel
+        $list = New-Object Windows.Controls.Primitives.UniformGrid
+        $list.Columns = 2
+        for ($i = 0; $i -lt 17; $i++) {
+            $check = New-Object Windows.Controls.CheckBox
+            $check.Content = $hudModuleNames[$i]; $check.Tag = $i; if ($hudRetired -contains $i) { $check.Visibility = 'Collapsed' }; $check.FontSize = 10.5; $check.Margin = [Windows.Thickness]::new(1, 2, 1, 2)
+            $check.add_Click({ $st.hudShow[[int]$args[0].Tag] = [bool]$args[0].IsChecked; $st.hudPick = [int]$args[0].Tag; Save-WidgetSettings; if ($hud) { Update-HudData }; Update-HudTab })
+            [void]$list.Children.Add($check)
+            $ui.checks += $check
+        }
+        [void]$ui.parts.Children.Add($list)
+        $reset = New-HudButton 'Reset the whole HUD to the game''s layout'
+        $reset.Margin = [Windows.Thickness]::new(1, 8, 1, 2)
+        $reset.add_Click({
+            if (-not (Test-Confirmed $args[0])) { return }
+            $st.hudShow = [bool[]]@($true, $true, $true, $true, $true, $true, $true, $true, $true, $true, $true, $false, $false, $false, $false, $true, $true)
+            $st.hudSize = [double[]]@(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
+            $st.hudOffX = [double[]]::new(17); $st.hudOffY = [double[]]::new(17); $st.hudW = [double[]](@(1.0) * 17); $st.hudH = [double[]](@(1.0) * 17)
+            $st.hudStats = [string[]]@('time', 'ride', 'dist', 'speed', 'climb', 'avgspeed', 'tss', 'work')
+            $st.hudStrip = [string[]]@('next', 'draft', 'wkg', 'brake', 'torque', 'slope', 'headwind', 'zone', 'ahead', 'behind', '', '', '', '', '', '')
+            $st.hudSat = $true
+            Save-WidgetSettings; if ($hud) { Update-HudData }
+            if ($st.hudUi.valuesBuilt) { Build-HudValues }
+            Update-HudTab
+        })
+        [void]$ui.parts.Children.Add($reset)
+        [void]$panel.Children.Add($ui.parts)
+        $ui.values = New-Object Windows.Controls.StackPanel
+        [void]$panel.Children.Add($ui.values)
+        if ($st.hudValuesOpen) { Build-HudValues }
+    }
+    # Only texts and states change: fast enough to run on every click or wheel step.
+    function Update-HudTab {
+        if (-not $st.hudUi) { Build-HudTab }
+        $ui = $st.hudUi
+        if ($null -eq $st.hudPick -or $st.hudPick -lt 0 -or $st.hudPick -ge 17) { $st.hudPick = 3 }
+        $st.hudSyncing = $true
+        try {
+            $ui.on.Content = $(if ($st.display['hud']) { 'HUD: ON' } else { 'HUD: OFF' }); Set-HudHot $ui.on ([bool]$st.display['hud'])
+            $ui.side.Content = $(if ($st.hudSideWidgets) { 'Widgets: SHOWN' } else { 'Widgets: HIDDEN' })
+            $ui.edit.Content = $(if ($st.hudEditing) { 'DONE EDITING' } else { 'EDIT THE HUD ON THE GAME' }); Set-HudHot $ui.edit ([bool]$st.hudEditing)
+            if ($ui.pick.SelectedIndex -ne [int]$st.hudPick) { $ui.pick.SelectedIndex = [int]$st.hudPick }
+            foreach ($sp in $ui.steppers) { $sp.value.Text = "$([int][math]::Round(100 * $st[$sp.key][$st.hudPick])) %" }
+            $ui.vis.Content = $(if ($st.hudShow[$st.hudPick]) { 'Hide it' } else { 'Show it' })
+            for ($i = 0; $i -lt 17; $i++) { $ui.checks[$i].IsChecked = [bool]$st.hudShow[$i] }
+            $ui.partsBtn.Content = "ALL PARTS  $(if ($st.hudPartsOpen) { [char]0x25B4 } else { [char]0x25BE })"; Set-HudHot $ui.partsBtn ([bool]$st.hudPartsOpen)
+            $ui.valuesBtn.Content = "VALUES  $(if ($st.hudValuesOpen) { [char]0x25B4 } else { [char]0x25BE })"; Set-HudHot $ui.valuesBtn ([bool]$st.hudValuesOpen)
+            $ui.parts.Visibility = $(if ($st.hudPartsOpen) { 'Visible' } else { 'Collapsed' })
+            $ui.values.Visibility = $(if ($st.hudValuesOpen) { 'Visible' } else { 'Collapsed' })
+        } finally { $st.hudSyncing = $false }
+    }
+
+    Update-HudTab
+
+    # ---- game HUD layout: one transparent layer over the whole game window ----
+    $hud = New-Object TpvHud
+    $hud.IsHitTestVisible = $false
+    $hud.TileRoot = Join-Path (Split-Path (Split-Path $gameRouteDirectory)) 'tiles'
+    $hud.MapDial = $mapWindDial
+    # The game's own island, if its map was built on this PC (worldmap\extract-worldmap.py): worldNNN.txt = lat lon half.
+    try {
+        $seenWorlds = @{}
+        foreach ($wf in @(@((Join-Path $PSScriptRoot 'worldmap'), $PSScriptRoot) | ForEach-Object { Get-ChildItem -LiteralPath $_ -Filter 'world*.txt' -ErrorAction SilentlyContinue } | Where-Object { $_.Name -notmatch 'roads' })) {
+            if ($seenWorlds[$wf.BaseName]) { continue }
+            $seenWorlds[$wf.BaseName] = $true
+            $v = ([IO.File]::ReadAllText($wf.FullName).Trim()) -split '\s+'
+            $base = Join-Path $wf.DirectoryName $wf.BaseName
+            if ($v.Count -ge 3 -and (Test-Path "$base.png")) {
+                $inv = [Globalization.CultureInfo]::InvariantCulture
+                $hud.AddWorld("$base.png", "$base-roads.txt", [double]::Parse($v[0], $inv), [double]::Parse($v[1], $inv), [double]::Parse($v[2], $inv))
+            }
+        }
+    } catch { }
+    $hud.Host(11, $hudWbalDial); $hud.Host(12, $hudPowerDial); $hud.Host(13, $hudDraftDial); $hud.Host(14, $hudWindDial)
+    $st.hudEditing = $false
+    $hud.add_Moved({ for ($i = 0; $i -lt 17; $i++) { $st.hudOffX[$i] = $hud.OffX[$i]; $st.hudOffY[$i] = $hud.OffY[$i]; $st.hudW[$i] = $hud.SizeW[$i]; $st.hudH[$i] = $hud.SizeH[$i] }; $st.hudSizeChanged = $true; foreach ($l in $st.hudShapeLabels) { $l.Text = "$([int][math]::Round(100 * $st[$l.Tag][$st.hudPick])) %" } })
+    $hud.add_Resized({ for ($i = 0; $i -lt 17; $i++) { $st.hudSize[$i] = $hud.Size[$i] }; $st.hudSizeChanged = $true; Update-HudTab })
+    $hud.add_ShowChanged({ for ($i = 0; $i -lt 17; $i++) { $st.hudShow[$i] = [bool]$hud.Show[$i] }; Save-WidgetSettings; Update-HudTab })
+    $hud.add_SelectedChanged({ if ($hud.Selected -ge 0) { $st.hudPick = $hud.Selected; Update-HudTab } })
+    $hud.add_Done({ Set-HudEditing $false; Update-HudTab })
+    Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+public static class TpvGameKeys {
+    [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+    // Page Up / Page Down / Home are extended keys.
+    public static void Press(byte vk, byte scan) { keybd_event(vk, scan, 1, UIntPtr.Zero); System.Threading.Thread.Sleep(30); keybd_event(vk, scan, 3, UIntPtr.Zero); }
+}
+'@
+    $st.gameKeys = New-Object System.Collections.Queue
+    $st.gameKeyAt = 0
+    $st.hudZone = $false
+    $hud.add_RiderClicked({
+        $st.gameKeys.Clear()
+        $st.ridersHold = (Get-Date).AddSeconds(3)
+        if ($hud.MeRow -lt 0 -or $hud.ClickedRow -eq $hud.MeRow) { $st.gameKeys.Enqueue(@([byte]0x24, [byte]0x47)) }
+        else {
+            $n = $hud.ClickedRow - $hud.MeRow
+            $key = $(if ($n -lt 0) { @([byte]0x21, [byte]0x49) } else { @([byte]0x22, [byte]0x51) })
+            for ($i = 0; $i -lt [math]::Abs($n); $i++) { $st.gameKeys.Enqueue($key) }
+        }
+        $st.gameKeyAt = 0
+    })
+    # One key every 150 ms, to the game (brought back in front if needed).
+    function Send-GameKeys {
+        if ($st.gameKeys.Count -eq 0 -or $st.tick -lt $st.gameKeyAt) { return }
+        $game = Get-HudGame
+        if ($game -eq [IntPtr]::Zero) { $st.gameKeys.Clear(); return }
+        if (@($st.hudGamePids) -notcontains [int][TpvHudNative]::ForegroundProcess()) { [void][TpvGameKeys]::SetForegroundWindow($game) }
+        $k = $st.gameKeys.Dequeue()
+        [TpvGameKeys]::Press($k[0], $k[1])
+        $st.gameKeyAt = $st.tick + 3
+    }
+    # The HUD lets clicks through, except over the nearest riders' names (to watch one).
+    function Update-HudClickZone {
+        if ($st.hudEditing) { $st.hudZone = $false; return }
+        $want = $false
+        if ($st.hudOn -and $st.hudWindow -and $st.hudWindow.IsVisible -and $hud.Show[8]) {
+            $r = $hud.RidersScreen()
+            if ($r) {
+                $c = New-Object TpvNative+POINT
+                [void][TpvNative]::GetCursorPos([ref]$c)
+                $want = $c.X -ge $r[0] -and $c.X -le $r[2] -and $c.Y -ge $r[1] -and $c.Y -le $r[3]
+            }
+        }
+        if ($want -ne $st.hudZone) {
+            $st.hudZone = $want
+            if (-not $want) { $hud.ClearHover() }
+            $hud.IsHitTestVisible = $want; $st.hudWindow.IsHitTestVisible = $want
+            Set-ClickThrough (-not $want) $st.hudHwnd
+        }
+    }
+    # While moving, the HUD takes the mouse (it is click-through otherwise).
+    function Set-HudEditing([bool]$On) {
+        $st.hudEditing = $On
+        $st.hudEditLeft = $false
+        $hud.Editing = $On
+        $hud.IsHitTestVisible = $On
+        if ($st.hudWindow) { $st.hudWindow.IsHitTestVisible = $On }
+        if ($st.hudHwnd -ne [IntPtr]::Zero) { Set-ClickThrough (-not $On) $st.hudHwnd }
+        if ($On -and -not $st.display['hud']) { $st.display['hud'] = $true; Save-WidgetSettings; Sync-DisplayChecks }
+        if (-not $On) { $st.hudSizeChanged = $true }
+        $hud.Refresh()
+    }
+    $st.hudOn = $false
+    $st.hudWindow = $null
+    $st.hudGame = [IntPtr]::Zero
+    $st.hudGameAt = [datetime]::MinValue
+    $st.hudArea = ''
+    $st.hudLoc = $null
+    $st.hudLocTried = [datetime]::MinValue
+    $st.hudLocMiss = 0
+    $st.hudRef = $null
+    $st.hudNear = $null
+    $st.hudGroups = $null
+    $st.hudResults = $null
+    $st.hudResultsAt = [datetime]::MinValue
+    $st.hudBibs = @{}
+    $st.hudBibsAt = [datetime]::MinValue
+    $st.hudError = ''
+    $st.hudGamePids = @()
+    $st.hudTestGame = $null
+    $st.hudHwnd = [IntPtr]::Zero
+    $st.hudTrends = @{}
+
+    function New-HudWindow {
+        $win = New-Object Windows.Window
+        $win.WindowStyle = 'None'; $win.AllowsTransparency = $true; $win.Background = [Windows.Media.Brushes]::Transparent
+        $win.ShowInTaskbar = $false; $win.Topmost = $true; $win.ShowActivated = $false; $win.ResizeMode = 'NoResize'
+        $win.Focusable = $false; $win.IsHitTestVisible = $false; $win.Title = 'TPV Widget HUD'
+        $win.Left = -20000; $win.Top = -20000; $win.Width = 100; $win.Height = 100
+        $win.Content = $hud
+        $win.Show()
+        $st.hudHwnd = (New-Object Windows.Interop.WindowInteropHelper $win).Handle
+        # Drawn by the CPU: drawn by the graphics card, this full-screen see-through window waited behind the game's frames.
+        try { [Windows.Interop.HwndSource]::FromHwnd($st.hudHwnd).CompositionTarget.RenderMode = [Windows.Interop.RenderMode]::SoftwareOnly } catch { }
+        # The minimap moves smoothly in its own small window.
+        try { $hud.StartMapWindow() } catch { }
+        try { [TpvGearKeys]::Start() } catch { }
+        Set-ClickThrough (-not $st.hudEditing) $st.hudHwnd
+        $win.IsHitTestVisible = [bool]$st.hudEditing
+        return $win
+    }
+
+    # Always the game's main window: looked for again every 3 s, so the HUD follows it if the game changes window.
+    function Get-HudGame {
+        if ($st.hudTestGame) { return $st.hudTestGame }
+        $fresh = ((Get-Date) - $st.hudGameAt).TotalSeconds -lt 3
+        if ($fresh -and ($st.hudGame -eq [IntPtr]::Zero -or [TpvHudNative]::IsWindow($st.hudGame))) { return $st.hudGame }
+        $st.hudGameAt = Get-Date
+        $ids = [int[]]@(Get-Process | Where-Object { $_.ProcessName -match 'TPVirtual|TrainingPeaks' -and $_.ProcessName -notmatch 'Launcher' } | ForEach-Object { $_.Id })
+        $st.hudGamePids = $ids
+        $st.hudGame = $(if ($ids.Count) { [TpvHudNative]::FindGameWindow($ids) } else { [IntPtr]::Zero })
+        return $st.hudGame
+    }
+
+    # Over the game's drawing area, in its size and shape; shown while the game is the front window of its screen,
+    # even when another screen has the focus; hidden when the game is minimized or another program covers it.
+    function Update-HudPlacement {
+        $game = Get-HudGame
+        $area = $(if ($game -ne [IntPtr]::Zero -and -not [TpvHudNative]::IsIconic($game)) { [TpvHudNative]::ClientArea($game) } else { $null })
+        $front = [TpvHudNative]::ForegroundProcess()
+        $mine = [uint32][Diagnostics.Process]::GetCurrentProcess().Id
+        $show = $area -and $area[2] -ge 200 -and $area[3] -ge 150 -and -not $st.hidden -and ($st.hudAnyFront -or @($st.hudGamePids) -contains [int]$front -or $front -eq $mine -or [TpvHudNative]::GameUncovered($game, [int[]]@($st.hudGamePids), [int]$mine))
+        # The widget's menu never takes the focus, so the game may stay in front while moving: it only ends when
+        # the game comes back to the front after another program was there.
+        if ($st.hudEditing) {
+            if (@($st.hudGamePids) -contains [int]$front) { if ($st.hudEditLeft) { Set-HudEditing $false; Update-HudTab } }
+            elseif ($front -ne $mine) { $st.hudEditLeft = $true }
+        }
+        if (-not $show) { if ($st.hudWindow.IsVisible) { $st.hudWindow.Hide() }; return $false }
+        if (-not $st.hudWindow.IsVisible) { $st.hudWindow.Show() }
+        # In screen pixels, whatever the Windows zoom of the screen the game is on.
+        [TpvHudNative]::PlaceOver($st.hudHwnd, $area)
+        return $true
+    }
+
+    function Format-HudGap([double]$Seconds) {
+        $sign = $(if ($Seconds -lt 0) { '-' } else { '+' })
+        $a = [int][math]::Round([math]::Abs($Seconds))
+        return '{0}{1}:{2:00}' -f $sign, [math]::Floor($a / 60), ($a % 60)
+    }
+    function Format-HudGroupGap([double]$Ms) {
+        $a = [math]::Max(0, $Ms / 1000)
+        if ($a -lt 60) { return "$([int][math]::Round($a)) s" }
+        return '{0}:{1:00}' -f [math]::Floor($a / 60), ([int][math]::Round($a) % 60)
+    }
+
+    # A group keeps its key while it lives: its leader, else the range of groups it gathers.
+    function Get-HudGroupKey($g) {
+        if ($g.isPeloton) { return 'peloton' }
+        if ([string]$g.leader -and [int]$g.groupNum2 -le 0) { return [string]$g.leader }
+        return "g$([int]$g.groupNum1)-$([int]$g.groupNum2)"
+    }
+
+    # Once a second: the riders, groups, entries and results the game shares.
+    function Update-HudRace {
+        $dir = Split-Path -Parent $FocusFile
+        $now = Get-Date
+        # ConvertFrom-Json hands a JSON list over as one object: kept in a variable first, then listed.
+        try { $x = (Read-SharedText (Join-Path $dir 'nearest.json')) | ConvertFrom-Json; $st.hudNear = @($x) } catch { $st.hudNear = $null }
+        try { $x = (Read-SharedText (Join-Path $dir 'groups.json')) | ConvertFrom-Json; $st.hudGroups = @($x); Repair-GroupGaps $st.hudGroups } catch { $st.hudGroups = $null }
+        if (($now - $st.hudBibsAt).TotalSeconds -ge 30) {
+            $st.hudBibsAt = $now
+            try {
+                $x = (Read-SharedText (Join-Path $dir 'entries.json')) | ConvertFrom-Json; $entries = @($x)
+                $bibs = @{}
+                foreach ($e in $entries) { if ($e -and $e.name) { $bibs[[string]$e.name] = [string]$e.bibNum } }
+                $st.hudBibs = $bibs
+            } catch { }
+        }
+        if (($now - $st.hudResultsAt).TotalSeconds -ge 5) {
+            $st.hudResultsAt = $now
+            try { $x = (Read-SharedText (Join-Path $dir 'resultsIndv.json')) | ConvertFrom-Json; $st.hudResults = @($x | Where-Object { $_ -and [double]$_.time -gt 0 }) } catch { $st.hudResults = $null }
+        }
+        # The gap of every group to you, and how it moves (s/min over the last 90 s).
+        $f = $st.lastFocus
+        $list = @($st.hudGroups | Where-Object { $_ -and $_.timeGap1 -is [ValueType] })
+        $near = @($st.hudNear | Where-Object { $_ -and $_.timeGap -is [ValueType] })
+        $gaps = $(if ($f -and $list.Count -and $near.Count) { Get-GroupGaps $list $near ([string]$f.name) } else { $null })
+        if (-not $gaps) { $st.hudTrends.Clear(); return }
+        $seen = @{}
+        foreach ($g in $list) {
+            $key = Get-HudGroupKey $g
+            $seen[$key] = $true
+            if (-not $st.hudTrends.ContainsKey($key)) { $st.hudTrends[$key] = @{ key = ''; samples = (New-Object System.Collections.ArrayList); rate = $null } }
+            $tr = $st.hudTrends[$key]
+            $lead = [double]$g.timeGap1
+            # A group ahead is measured to its last rider, one behind to its first.
+            $edge = $(if ($lead -lt $gaps.mine -and [int]$g.groupNum2 -gt 0) { [double]$g.timeGap2 } else { $lead })
+            $tr.rate = Update-GroupTrend $tr @{ key = $key; gap = [math]::Abs($edge - $gaps.mine) / 1000 } $now
+        }
+        foreach ($k in @($st.hudTrends.Keys)) { if (-not $seen[$k]) { $st.hudTrends.Remove($k) } }
+    }
+
+    # The map: the game's route file around you when one matches, else the road you rode.
+    function Update-HudMap($f, [double]$SpeedMs) {
+        if (-not ($f.latitude -is [ValueType]) -or -not ($f.longitude -is [ValueType])) { $hud.SetMe([double]::NaN, [double]::NaN); return $null }
+        $lat = [double]$f.latitude * 180 / 2147483648; $lon = [double]$f.longitude * 180 / 2147483648
+        # Watching another rider: start the trail again, no line from the old place to the new one.
+        if ([string]$f.name -ne [string]$st.hudMapName) { if ($st.hudMapName) { $hud.ClearTrail() }; $st.hudMapName = [string]$f.name }
+        if (-not $st.hudLoc -and ((Get-Date) - $st.hudLocTried).TotalSeconds -ge 10) {
+            $st.hudLocTried = Get-Date
+            if ($null -eq $st.routeIndex) { $st.routeIndex = @(Read-GameRouteIndex $gameRouteDirectory) + @(Read-GameRouteIndex $eventRouteDirectory) }
+            $found = $null
+            foreach ($entry in ($st.routeIndex | Sort-Object { -[int](Test-SameRouteName $_.name $st.routeName) })) {
+                if ([math]::Abs($entry.lat - $lat) -gt 0.3 -or [math]::Abs($entry.lon - $lon) -gt 0.4) { continue }
+                try {
+                    $j = [IO.File]::ReadAllText($entry.path, [Text.Encoding]::UTF8) | ConvertFrom-Json
+                    $points = Get-GameRoutePoints $j
+                    $loc = [TpvRouteLocator]::new($entry.name, [double]$j.latMid, [double]$j.lonMid, [double[]]@($points | ForEach-Object { $_[0] }), [double[]]@($points | ForEach-Object { $_[2] }), [bool](-not $j.metrics.isPointToPoint))
+                    if (-not [double]::IsNaN($loc.Locate($lat, $lon))) { $found = $loc; break }
+                } catch { }
+            }
+            if ($found) { $st.hudLoc = $found; $st.hudLocMiss = 0; $hud.ClearTrail(); $hud.SetRoute($found.Xs, $found.Zs); $hud.SetMapOrigin([double]$j.latMid, [double]$j.lonMid) }
+        }
+        if ($st.hudLoc) {
+            $along = $st.hudLoc.Locate($lat, $lon)
+            if ([double]::IsNaN($along)) {
+                $st.hudLocMiss++
+                if ($st.hudLocMiss -ge 20) { $st.hudLoc = $null; $hud.SetRoute($null, $null); $hud.ClearTrail(); $st.hudRef = $null }
+            } else { $st.hudLocMiss = 0 }
+            if ($st.hudLoc) {
+                $p = $st.hudLoc.ToLocal($lat, $lon)
+                $hud.SetMe($p[0], $p[1])
+                return @{ along = $along; sign = $(if ($st.hudLoc.Reversed) { -1 } else { 1 }) }
+            }
+        }
+        # No route file: your own trail, in meters from where it started.
+        if (-not $st.hudRef -or [math]::Abs($st.hudRef[0] - $lat) -gt 0.2 -or [math]::Abs($st.hudRef[1] - $lon) -gt 0.2) { $st.hudRef = @($lat, $lon); $hud.ClearTrail() }
+        $m = 6371000 * [math]::PI / 180
+        $hud.SetMapOrigin($st.hudRef[0], $st.hudRef[1])
+        $hud.SetMe(($lon - $st.hudRef[1]) * $m * [math]::Cos($st.hudRef[0] * [math]::PI / 180), ($lat - $st.hudRef[0]) * $m)
+        return @{ trail = $true }
+    }
+
+    function Update-HudData {
+        $f = $st.lastFocus
+        $inv = [Globalization.CultureInfo]::InvariantCulture
+        $hud.Live = ($st.dataState -eq 'live')
+        $hud.Satellite = [bool]$st.hudSat
+        # Route and what is left of it, on the map.
+        $hud.MapTitle = [string]$st.routeName
+        $hud.MapSub = $(if ($f -and $f.eventDistanceTotal -is [ValueType] -and [double]$f.eventDistanceTotal -gt 0 -and $f.eventDistanceDone -is [ValueType]) { '{0} km to go' -f ([math]::Max(0, ([double]$f.eventDistanceTotal - [double]$f.eventDistanceDone) / 1000)).ToString('0.0', [Globalization.CultureInfo]::InvariantCulture) } else { '' })
+        # Not while a part is being dragged on the game: the HUD has the newest place.
+        if (-not $hud.Dragging) { for ($i = 0; $i -lt 17; $i++) { $hud.Show[$i] = [bool]$st.hudShow[$i] -and $hudRetired -notcontains $i; $hud.Size[$i] = [double]$st.hudSize[$i]; $hud.OffX[$i] = [double]$st.hudOffX[$i]; $hud.OffY[$i] = [double]$st.hudOffY[$i]; $hud.SizeW[$i] = [double]$st.hudW[$i]; $hud.SizeH[$i] = [double]$st.hudH[$i] } }
+        if (-not $f) { $hud.Refresh(); return }
+        function N($v) { if ($v -is [ValueType]) { return [double]$v } return [double]::NaN }
+        function I($v) { $x = N $v; if ([double]::IsNaN($x)) { return '--' } return ([int][math]::Round($x)).ToString($inv) }
+        $time = N $f.time; $dist = N $f.distance; $speedMs = (N $f.speed) / 1000; $kmh = $speedMs * 3.6
+        $power = N $f.power; $cad = N $f.cadence; $kg = [double]$st.coach.mass - 8
+        $key = Get-KeyPoint $f
+        function D([double]$m) { if ([double]::IsNaN($m) -or $m -lt 0) { return @('--', '') } if ($m -ge 1000) { return @(($m / 1000).ToString('0.0', $inv), 'km') } return @(([int]$m).ToString($inv), 'm') }
+        $laps = [int](N $f.eventLapsTotal)
+        $lapText = $(if ($laps -gt 1) { "$([math]::Min($laps, [math]::Max(1, [int](N $f.eventLapsDone) + 1)))/$laps" } else { '' })
+        $fin = $(if ((N $f.eventDistanceTotal) -gt 0) { D ([math]::Max(0, (N $f.eventDistanceTotal) - (N $f.eventDistanceDone))) } else { @('--', '') })
+        $next = $(if ($key) { D $key.meters } else { @('--', '') })
+        $ftpNow = [double](Get-FtpUsed)
+        # Every value the stats and the strip can show: label, value, unit.
+        $v = @{
+            time = @('TIME', (Get-Date).ToString('HH:mm'), '')
+            ride = @('RIDE', $(if ($time -ge 0) { Format-RideDuration $time } else { '--' }), '')
+            dist = @('DIST', $(if ($dist -ge 0) { ($dist / 1000).ToString('0.0', $inv) } else { '--' }), 'km')
+            speed = @('SPEED', $(if ($kmh -ge 0) { ([int][math]::Round($kmh)).ToString($inv) } else { '--' }), 'km/h')
+            climb = @('CLIMB', (I $f.height), 'm')
+            avgspeed = @('AVG', $(if ($time -gt 0 -and $dist -gt 0) { ($dist / $time * 3.6).ToString('0.0', $inv) } else { '--' }), 'km/h')
+            tss = @('TSS', (I $f.tss), '')
+            work = @('WORK', (I $f.calories), 'kJ')
+            next = @($(if ($key) { $key.label } else { 'NEXT POINT' }), $next[0], $next[1])
+            finish = @('TO FINISH', $fin[0], $fin[1])
+            draft = @('DRAFT', (I $f.draft), '%')
+            wkg = @('W/KG', $(if ($kg -gt 30 -and $power -ge 0) { ($power / $kg).ToString('0.0', $inv) } else { '--' }), '')
+            brake = @('BRAKE', (I $f.brakeStrength), '%')
+            torque = @('TORQUE', $(if ($cad -gt 0 -and $power -ge 0) { ([int][math]::Round($power / ($cad * 2 * [math]::PI / 60))).ToString($inv) } else { '0' }), 'Nm')
+            power = @('POWER', (I $f.power), 'W')
+            avgpower = @('AVG POWER', (I $f.avgPower), 'W')
+            np = @('NP', (I $f.nrmPower), 'W')
+            maxpower = @('MAX POWER', (I $f.maxPower), 'W')
+            hr = @('HR', $(if ((N $f.heartrate) -gt 0) { I $f.heartrate } else { '--' }), 'bpm')
+            cadence = @('CADENCE', (I $f.cadence), 'rpm')
+            slope = @('SLOPE', (I $f.slope), '%')
+            wbal = @("W'BAL", $(if ($st.wbal -and $st.wbal.wPrime -gt 0) { ([int][math]::Round(100 * [double]$st.wbal.value / [double]$st.wbal.wPrime)).ToString($inv) } else { '--' }), '%')
+            lap = @('LAP', $(if ($lapText) { $lapText } else { '--' }), '')
+            gear = @('GEAR', $(if ($st.logGear) { $st.logGear } else { '--' }), '')
+            power30 = @('POWER 30S', [string]$ui.Power30Text.Text, '')
+            vam = @('VAM 30S', [string]$ui.VamText.Text, '')
+            ahead = @('AHEAD', [string]$ui.AheadText.Text, '')
+            behind = @('BEHIND', [string]$ui.BehindText.Text, '')
+            avgcad = @('AVG CAD', (I $f.avgCadence), 'rpm')
+            maxcad = @('MAX CAD', (I $f.maxCadence), 'rpm')
+            avghr = @('AVG HR', $(if ((N $f.avgHeartrate) -gt 0) { I $f.avgHeartrate } else { '--' }), 'bpm')
+            maxhr = @('MAX HR', $(if ((N $f.maxHeartrate) -gt 0) { I $f.maxHeartrate } else { '--' }), 'bpm')
+            pctftp = @('% FTP', $(if ($ftpNow -gt 0 -and $power -ge 0) { ([int][math]::Round(100 * $power / $ftpNow)).ToString($inv) } else { '--' }), '%')
+            zone = @('ZONE', $(if ($ftpNow -gt 0 -and $power -ge 0) { $z = 100 * $power / $ftpNow; 'Z' + $(if ($z -lt 55) { 1 } elseif ($z -lt 75) { 2 } elseif ($z -lt 90) { 3 } elseif ($z -lt 105) { 4 } elseif ($z -lt 120) { 5 } elseif ($z -lt 150) { 6 } else { 7 }) } else { '--' }), '')
+            ifactor = @('IF', $(if ($ftpNow -gt 0 -and (N $f.nrmPower) -gt 0) { ((N $f.nrmPower) / $ftpNow).ToString('0.00', $inv) } else { '--' }), '')
+            wbalkj = @("W'BAL", $(if ($st.wbal -and $st.wbal.wPrime -gt 0) { ([double]$st.wbal.value / 1000).ToString('0.0', $inv) } else { '--' }), 'kJ')
+            wind = @('WIND', $(if ((N $f.windSpeed) -ge 0) { ([int][math]::Round((N $f.windSpeed) / 1000 * 3.6)).ToString($inv) } else { '--' }), 'km/h')
+            headwind = @($(if ([math]::Cos((N $f.windAngle) * [math]::PI / 180) -ge 0) { 'HEADWIND' } else { 'TAILWIND' }), $(if ((N $f.windSpeed) -ge 0) { ([int][math]::Round([math]::Abs((N $f.windSpeed) / 1000 * 3.6 * [math]::Cos((N $f.windAngle) * [math]::PI / 180)))).ToString($inv) } else { '--' }), 'km/h')
+            alt = @('ALTITUDE', $(if ($f.altitude -is [ValueType]) { ([int][math]::Round((N $f.altitude) / 100)).ToString($inv) } else { '--' }), 'm')
+            pos = @('POSITION', $(if ((N $f.eventPosition) -gt 0) { I $f.eventPosition } else { '--' }), '')
+            eventdist = @('EVENT DIST', $(if ((N $f.eventDistanceDone) -gt 0) { ((N $f.eventDistanceDone) / 1000).ToString('0.0', $inv) } else { '--' }), 'km')
+            progress = @('PROGRESS', $(if ((N $f.eventDistanceTotal) -gt 0) { ([int][math]::Min(100, [math]::Floor(100 * (N $f.eventDistanceDone) / (N $f.eventDistanceTotal)))).ToString($inv) } else { '--' }), '%')
+            eta = @('TO FINISH', $(if ((N $f.eventDistanceTotal) -gt 0 -and $kmh -gt 5) { Format-RideDuration ([math]::Max(0, (N $f.eventDistanceTotal) - (N $f.eventDistanceDone)) / ($kmh / 3.6)) } else { '--' }), '')
+        }
+        for ($pi = 0; $pi -lt 5; $pi++) {
+            $ref = Get-Best30 $pi
+            $v["pb$pi"] = @("BEST $($bestNames[$pi]) $(if ($ref -gt 0) { "$([int][math]::Round($ref)) W" } else { '--' })", $(if ($ref -gt 0 -and $st.rideMax[$pi] -gt 0) { ([int][math]::Round(100 * $st.rideMax[$pi] / $ref)).ToString($inv) } else { '--' }), '%')
+        }
+        $lab = New-Object 'string[]' 8; $val = New-Object 'string[]' 8; $uni = New-Object 'string[]' 8
+        for ($i = 0; $i -lt 8; $i++) { $c = $v[[string]$st.hudStats[$i]]; if ($c) { $lab[$i] = $c[0]; $val[$i] = $c[1]; $uni[$i] = $c[2] } }
+        $hud.StatLabels = $lab; $hud.StatValues = $val; $hud.StatUnits = $uni
+        $lab = New-Object 'string[]' 16; $val = New-Object 'string[]' 16; $uni = New-Object 'string[]' 16
+        for ($i = 0; $i -lt 16; $i++) { $c = $v[[string]$st.hudStrip[$i]]; if ($c) { $lab[$i] = $c[0]; $val[$i] = $c[1]; $uni[$i] = $c[2] } }
+        $hud.StripLabels = $lab; $hud.StripValues = $val; $hud.StripUnits = $uni
+        # The line under the strip: "WATCHING name" when the game shows another rider, and your next event.
+        Update-GameAccount
+        $focusName = ([string]$f.name).Trim()
+        $hud.StripWatch = $(if ($st.ownName -and $focusName -and $focusName -ne $st.ownName) { $focusName } else { '' })
+        $hud.StripEvent = Format-NextEvent
+        # The box: virtual gear once you shift, else the lap in a race of several laps; the tactical choice under it.
+        if ($st.logGear) { $hud.BoxLabel = 'GEAR'; $hud.BoxValue = $st.logGear }
+        elseif ($lapText) { $hud.BoxLabel = 'LAP'; $hud.BoxValue = $lapText }
+        else { $hud.BoxLabel = 'TACTICS'; $hud.BoxValue = '' }
+        $hud.BoxNote = $st.logTactic
+        $hr = N $f.heartrate
+        $hud.Hr = $(if ($hr -gt 0) { I $hr } else { '--' }); $hud.HrSub = $(if ($hr -gt 0) { "$(I $f.avgHeartrate) / $(I $f.maxHeartrate)" } else { '' })
+        $hud.Power = I $f.power; $hud.PowerSub = "$(I $f.avgPower) / $(I $f.nrmPower) / $(I $f.maxPower)"
+        $hud.Cadence = I $f.cadence; $hud.CadenceSub = "$(I $f.avgCadence) / $(I $f.maxCadence)"
+        $hud.PowerNow = $power; $hud.Ftp = [double](Get-FtpUsed); $hud.HrNow = $hr
+        $mx = N $f.maxHeartrate; $hud.HrMax = $(if ($mx -gt 175) { $mx } else { 175 })
+        if ($st.wbal -and $st.wbal.wPrime -gt 0) {
+            $pct = 100 * [double]$st.wbal.value / [double]$st.wbal.wPrime
+            $hud.WbalPct = $pct; $hud.WbalText = "$([int][math]::Round($pct)) %  $(([double]$st.wbal.value / 1000).ToString('0.0', $inv)) kJ"
+        } else { $hud.WbalPct = [double]::NaN }
+        $hud.WindFrom = N $f.windAngle; $hud.WindKmh = (N $f.windSpeed) / 1000 * 3.6; $hud.SlopeNow = N $f.slope
+
+        $me = [string]$f.name; $myTeam = [string]$f.teamCode
+        $near = @($st.hudNear | Where-Object { $_ -and $_.timeGap -is [ValueType] })
+        # Map, with the riders near you placed along the road from their time gap.
+        $placed = $(if ($hud.Show[6] -and -not $hud.MapOff) { Update-HudMap $f $speedMs } else { $null })
+        if ($placed) {
+            $useTrail = [bool]$placed.trail
+            $ox = New-Object System.Collections.Generic.List[double]; $oz = New-Object System.Collections.Generic.List[double]; $om = New-Object System.Collections.Generic.List[bool]
+            foreach ($r in $near) {
+                if ([string]$r.name -eq $me -or $r.isEliminated) { continue }
+                $ahead = [double]$r.timeGap / 1000 * [math]::Max(2, $speedMs)
+                $pt = $(if ($useTrail) { $hud.PointFromMe($ahead) } else { $st.hudLoc.PointAt($placed.along + $placed.sign * $ahead) })
+                if ($pt) { $ox.Add($pt[0]); $oz.Add($pt[1]); $om.Add([bool]($myTeam -and [string]$r.teamCode -eq $myTeam)) }
+            }
+            $hud.SetOthers($ox.ToArray(), $oz.ToArray(), $om.ToArray())
+        } else { $hud.SetOthers($null, $null, $null) }
+
+        # Nearest riders: all those the game lists, like the game's own HUD.
+        # Held still while the mouse is on the list, and 3 s after a click, so the right rider gets clicked.
+        $holdRiders = $st.hudZone -or ($st.ridersHold -and (Get-Date) -lt $st.ridersHold)
+        if (-not $holdRiders) { $hud.ClearRiders() }
+        if (-not $holdRiders -and $hud.Show[8] -and $near.Count) {
+            $index = 0
+            for ($i = 0; $i -lt $near.Count; $i++) { if ([string]$near[$i].name -eq $me) { $index = $i; break } }
+            $from = 0
+            $to = $near.Count - 1
+            for ($i = $from; $i -le $to; $i++) {
+                $r = $near[$i]
+                $isMe = [string]$r.name -eq $me
+                $rs = (N $r.speed) * 3.6 / 1000
+                $tone = $(if ($isMe -or [double]::IsNaN($rs) -or [double]::IsNaN($kmh)) { 0 } elseif ($rs -gt $kmh + 2) { 1 } elseif ($rs -lt $kmh - 2) { 2 } else { 0 })
+                $bib = [string]$st.hudBibs[[string]$r.name]
+                $hud.AddRider($bib, [string]$r.name, [string]$r.country, $(if ([double]::IsNaN($rs)) { '--' } else { $rs.ToString('0.0', $inv) }), $(if ($isMe) { '' } else { Format-HudGap (-[double]$r.timeGap / 1000) }), [string]$r.teamCode, $tone, $isMe, [bool](-not $isMe -and $myTeam -and [string]$r.teamCode -eq $myTeam))
+            }
+            $total = [math]::Max($near.Count, $st.hudBibs.Count)
+            $hud.RidersMore = $(if ($total -gt $to - $from + 1) { "+$($total - ($to - $from + 1)) more" } else { '' })
+        }
+
+        # Groups, front to back, yours in blue.
+        $hud.ClearGroups()
+        $list = @($st.hudGroups | Where-Object { $_ -and $_.timeGap1 -is [ValueType] })
+        if ($hud.Show[7] -and $list.Count) {
+            $gaps = $(if ($near.Count) { Get-GroupGaps $list $near $me } else { $null })
+            $lead = { param($g) $v = [double]$g.timeGap1; if ($v -ge 65535000) { 0.0 } else { $v } }
+            $mineAt = -1
+            if ($gaps) { for ($i = 0; $i -lt $list.Count; $i++) { if ((& $lead $list[$i]) -le $gaps.mine + 500) { $mineAt = $i } } }
+            $from = 0
+            if ($list.Count -gt 7) { $from = [math]::Max(0, [math]::Min($(if ($mineAt -ge 0) { $mineAt - 3 } else { 0 }), $list.Count - 7)) }
+            $to = [math]::Min($list.Count - 1, $from + 6)
+            for ($i = $from; $i -le $to; $i++) {
+                $g = $list[$i]
+                $label = $(if ($g.isPeloton) { 'Peloton' } elseif ([int]$g.groupNum2 -gt 0) { "Groups $([int]$g.groupNum1)-$([int]$g.groupNum2)" } else { "Group $([int]$g.groupNum1)" })
+                $sub = $(if ($i -eq 0) { 'leading' } else { "@ $(Format-HudGroupGap (& $lead $g))" })
+                $after = ''
+                if ($i -lt $list.Count - 1) {
+                    $end = $(if ([int]$g.groupNum2 -gt 0) { [double]$g.timeGap2 } else { & $lead $g })
+                    $after = "+$(Format-HudGroupGap ((& $lead $list[$i + 1]) - $end))"
+                }
+                # Trend to you: green when it goes your way, orange when it does not.
+                $trend = ''; $tone = 0
+                $tr = $st.hudTrends[(Get-HudGroupKey $g)]
+                if ($mineAt -ge 0 -and $i -ne $mineAt -and $tr -and $null -ne $tr.rate) {
+                    $r = [double]$tr.rate; $rt = [math]::Abs($r).ToString('0.0', $inv)
+                    if ([math]::Abs($r) -lt 0.5) { $trend = 'stable' }
+                    elseif ($i -lt $mineAt) { if ($r -lt 0) { $trend = "closing $rt s/min"; $tone = 1 } else { $trend = "pulling away $rt"; $tone = 2 } }
+                    else { if ($r -lt 0) { $trend = "coming $rt s/min"; $tone = 2 } else { $trend = "dropping $rt s/min"; $tone = 1 } }
+                }
+                $hud.AddGroup($label, $sub, [int]$g.size, ($i -eq $mineAt), $after, $trend, $tone)
+            }
+            $fin = $(if ([double](N $f.eventDistanceTotal) -gt 0) { [math]::Max(0, (N $f.eventDistanceTotal) - (N $f.eventDistanceDone)) } else { -1 })
+            $hud.GroupsTop = $(if ($fin -ge 0) { "Finish $(($fin / 1000).ToString('0.0', $inv)) km" } else { '' })
+        }
+
+        # Finish results, during an event once riders have finished.
+        $hud.ClearResults()
+        if ($hud.Show[5] -and [double](N $f.eventDistanceTotal) -gt 0 -and $st.hudResults.Count) {
+            $rows = @($st.hudResults | Sort-Object { [int]$_.position })
+            $show = @($rows | Select-Object -First 3) + @($rows | Select-Object -Skip 3 | Where-Object { [string]$_.name -eq $me })
+            foreach ($r in $show) {
+                $t = $(if ([int]$r.position -eq 1) { Format-RideDuration ([double]$r.time / 1000) } else { '+' + ([double]$r.deltaTime / 1000).ToString('0.0', $inv) + ' s' })
+                $hud.AddResult("$([int]$r.position)", [string]$r.name, [string]$r.country, $t, ([string]$r.name -eq $me))
+            }
+            $left = $st.hudBibs.Count - $rows.Count
+            $hud.ResultsFooter = $(if ($left -gt 0) { "+$left still to finish" } else { '' })
+        }
+
+        # Road profile, with the riders near you on it.
+        if ($hud.Show[9] -and $routeChart.HasProfile) {
+            $hud.SetProfile($routeChart.Sample(160, $false), $routeChart.Sample(160, $true), $routeChart.PastMeters, $routeChart.Ahead)
+            $marks = @($near | Where-Object { [string]$_.name -ne $me -and -not $_.isEliminated } | ForEach-Object { @{ m = [double]$_.timeGap / 1000 * [math]::Max(2, $speedMs); n = $(if ($_.teamCode) { "$($_.name) - $($_.teamCode)" } else { [string]$_.name }) } } | Where-Object { $_.m -ge -$routeChart.PastMeters -and $_.m -le $routeChart.Ahead } | Sort-Object { [math]::Abs($_.m) } | Select-Object -First 5)
+            $hud.SetMarks([double[]]@($marks | ForEach-Object { $_.m }), [string[]]@($marks | ForEach-Object { $_.n }))
+            $hud.ProfileText = [string]$ui.RouteChartText.Text
+        } else { $hud.SetProfile($null, $null, 0, 0) }
+        $hud.Refresh()
+    }
+
+    $st.ownName = ''; $st.nextEventAt = $null; $st.acctScan = @{}; $st.acctAt = [datetime]::MinValue
+    # The game's log time "[7/12/2026 18:15:14.792]": day or month first depends on the PC, so the reading nearest the file's own date wins.
+    function ConvertFrom-GameLogTime([string]$Text, [datetime]$FileTime) {
+        $best = $null
+        foreach ($fmt in 'd/M/yyyy HH:mm:ss.fff', 'M/d/yyyy HH:mm:ss.fff') {
+            $t = [datetime]::MinValue
+            if ([datetime]::TryParseExact($Text, $fmt, [Globalization.CultureInfo]::InvariantCulture, 'None', [ref]$t) -and $t -le $FileTime.AddMinutes(5)) {
+                if (-not $best -or $t -gt $best) { $best = $t }
+            }
+        }
+        return $best
+    }
+    # Every 30 s: your account name ("remembered account ... (Name)") and "Next event is ... - pen closes in N seconds".
+    # Stays on this PC: never sent anywhere.
+    # The game's virtual gear: the last one its log wrote (it is kept from one ride to the next), then the + / - presses
+    # counted while the game is in front, since its log is locked during a ride; back on the log's own value once it can be read.
+    $st.vgear = 0; $st.vgearTotal = 0; $st.vgearSession = ''; $st.vgearAt = [datetime]::MinValue
+    function Update-VirtualGear {
+        [TpvGearKeys]::GamePids = [int[]]@($st.hudGamePids)
+        if (((Get-Date) - $st.vgearAt).TotalSeconds -ge 2) {
+            $st.vgearAt = Get-Date
+            $dir = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'TPVirtual\LogFiles'
+            $files = @(Get-ChildItem -LiteralPath $dir -Filter 'playerlog*.txt' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending)
+            if ($files.Count) {
+                $newest = $files[0]
+                $locked = $false
+                $gear = $null
+                foreach ($file in $files) {
+                    $text = $null
+                    try { $text = [IO.File]::ReadAllText($file.FullName) } catch { if ($file -eq $newest) { $locked = $true } }
+                    if ($null -eq $text) { continue }
+                    $m = [regex]::Matches($text, 'Virtual Gear(?: [+-]\d+)?:\s*(\d+)\s*/\s*(\d+)')
+                    if ($m.Count) { $gear = $m[$m.Count - 1]; break }
+                }
+                $session = "$($newest.FullName)|$($newest.CreationTimeUtc.Ticks)|$locked"
+                if ($gear -and (-not $locked -or $session -ne $st.vgearSession)) {
+                    # Log readable: its value. New ride (log just locked): start from the last value written.
+                    $st.vgear = [int]$gear.Groups[1].Value; $st.vgearTotal = [int]$gear.Groups[2].Value
+                    [void][TpvGearKeys]::Take()
+                }
+                $st.vgearSession = $session
+            }
+        }
+        if ($st.vgearTotal -gt 0) {
+            $st.vgear = [math]::Max(1, [math]::Min($st.vgearTotal, $st.vgear + [TpvGearKeys]::Take()))
+            $st.logGear = "$($st.vgear)/$($st.vgearTotal)"
+        }
+    }
+    function Update-GameAccount {
+        if (((Get-Date) - $st.acctAt).TotalSeconds -lt 30) { return }
+        $st.acctAt = Get-Date
+        $dir = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'TPVirtual\LogFiles'
+        $name = ''; $when = $null; $whenFound = $false
+        foreach ($file in @(Get-ChildItem -LiteralPath $dir -Filter 'playerlog*.txt' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending)) {
+            $key = "$($file.LastWriteTime.Ticks)|$($file.Length)"
+            $hit = $st.acctScan[$file.FullName]
+            if (-not $hit -or $hit.key -ne $key) {
+                $text = $null
+                try { $text = [IO.File]::ReadAllText($file.FullName) } catch { }
+                if ($null -eq $text) { continue }
+                $hit = @{ key = $key; name = ''; at = $null; has = $false }
+                $m = [regex]::Matches($text, '(?m)remembered account \w+ \((.+?)\)\r?$')
+                if ($m.Count) { $hit.name = $m[$m.Count - 1].Groups[1].Value.Trim() }
+                $m = [regex]::Matches($text, '(?m)^\[([\d/]+ [\d:.]+)\] Next event is \d+/\d+ - pen closes in\s+(\d+) seconds')
+                if ($m.Count) {
+                    $hit.has = $true
+                    $last = $m[$m.Count - 1]
+                    $t = ConvertFrom-GameLogTime $last.Groups[1].Value $file.LastWriteTime
+                    if ($t) { $hit.at = $t.AddSeconds([double]$last.Groups[2].Value) }
+                }
+                $st.acctScan[$file.FullName] = $hit
+            }
+            if (-not $name -and $hit.name) { $name = $hit.name }
+            if (-not $whenFound -and $hit.has) { $when = $hit.at; $whenFound = $true }
+            if ($name -and $whenFound) { break }
+        }
+        if ($name) { $st.ownName = $name }
+        $st.nextEventAt = $when
+    }
+    function Format-NextEvent {
+        $at = $st.nextEventAt
+        if (-not $at) { return '' }
+        $left = $at - (Get-Date)
+        # Only in the last 25 minutes, when the game shows its JOIN button.
+        if ($left.TotalSeconds -le 0 -or $left.TotalMinutes -gt 25) { return '' }
+        $inv = [Globalization.CultureInfo]::InvariantCulture
+        $day = $(if ($at.Date -eq (Get-Date).Date) { '' } elseif ($at.Date -eq (Get-Date).Date.AddDays(1)) { 'tomorrow ' } else { $at.ToString('ddd ', $inv) })
+        $in = $(if ($left.TotalHours -lt 1) { '{0}:{1:00}' -f [int][math]::Floor($left.TotalMinutes), $left.Seconds }
+                elseif ($left.TotalHours -lt 24) { '{0} h {1:00}' -f [int][math]::Floor($left.TotalHours), $left.Minutes }
+                else { '{0} d {1} h' -f [int][math]::Floor($left.TotalDays), $left.Hours })
+        return "NEXT EVENT  $day$($at.ToString('HH:mm', $inv))  -  in $in"
+    }
+    $st.logPath = ''; $st.logPos = 0L; $st.logGear = ''; $st.logTactic = ''; $st.logLocked = $false
+    function Update-GameLog {
+        $dir = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'TPVirtual\LogFiles'
+        $file = Get-ChildItem -LiteralPath $dir -Filter 'playerlog*.txt' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        if (-not $file) { return }
+        if ($file.FullName -ne $st.logPath -or $file.Length -lt $st.logPos) { $st.logPath = $file.FullName; $st.logPos = 0L; $st.logGear = ''; $st.logTactic = '' }
+        if ($file.Length -eq $st.logPos) { return }
+        try {
+            $fs = [IO.File]::Open($file.FullName, 'Open', 'Read', 'ReadWrite,Delete')
+            try { [void]$fs.Seek($st.logPos, 'Begin'); $text = (New-Object IO.StreamReader($fs)).ReadToEnd(); $st.logPos = $fs.Length } finally { $fs.Dispose() }
+            $st.logLocked = $false
+        } catch { $st.logLocked = $true; return }
+        # "Virtual Gear +1: 4 / 26" when shifting (the line at the start of a ride alone does not mean you shift).
+        foreach ($m in [regex]::Matches($text, 'Virtual Gear [+-]\d+:\s*(\d+)\s*/\s*(\d+)|Player selected to (move|turn) (left|right)|Player moved from road')) {
+            if ($m.Groups[1].Success) { $st.logGear = "$($m.Groups[1].Value)/$($m.Groups[2].Value)" }
+            elseif ($m.Groups[3].Success) {
+                $side = $m.Groups[4].Value.ToUpperInvariant()
+                $st.logTactic = $(if ($m.Groups[3].Value -eq 'move') { if ($side -eq 'LEFT') { "$([char]0x25C0) LEFT" } else { "RIGHT $([char]0x25B6)" } } else { "TURN $side" })
+            }
+            elseif ($st.logTactic -like 'TURN*') { $st.logTactic = '' }
+        }
+    }
+
+    function Update-Hud {
+        try {
+            $st.hudOn = [bool]$st.display['hud'] -and $hudFeature
+            $sideHidden = Test-SideHidden
+            if ($sideHidden -ne $st.sideHiddenNow) { $st.sideHiddenNow = $sideHidden; Update-PanelVisibility }
+            if ($st.hudSizeChanged -and $st.tick % 20 -eq 4) { $st.hudSizeChanged = $false; Save-WidgetSettings }
+            if (-not $st.hudOn) { if ($st.hudWindow -and $st.hudWindow.IsVisible) { $st.hudWindow.Hide() }; return }
+            if (-not $st.hudWindow) { $st.hudWindow = New-HudWindow }
+            if (-not (Update-HudPlacement)) { return }
+            if ($st.tick % 20 -lt 10) { Update-HudRace; if ($st.hudShow[1] -or $st.hudStats -contains 'gear' -or $st.hudStrip -contains 'gear') { Update-GameLog; Update-VirtualGear } }
+            Update-HudData
+        } catch {
+            if ($st.hudError -ne $_.Exception.Message) {
+                $st.hudError = $_.Exception.Message
+                try { "hud error $(Get-Date -Format s): $($_.Exception.Message) $($_.InvocationInfo.ScriptLineNumber)" | Out-File -LiteralPath $logPath -Append -Encoding utf8 } catch { }
+            }
+        }
+    }
+
     # ---- ride highlights: a card when the game writes the ride file at the end of a session ----
     $st.hlSeen = @{}
     $st.hlPending = $null
@@ -3341,6 +4293,25 @@ public sealed class TpvGauge {
     $st.hlBase = @{ moving = 0.0; sheltered = 0.0; front = 0.0; corners = 0; bad = 0 }
     $st.hlDir = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'TPVirtual\Highlights'
     $st.hlRoot = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'TPVirtual'
+    Add-Type @'
+using System.IO;
+public sealed class TpvFolderWatch {
+    readonly FileSystemWatcher watcher;
+    volatile bool changed = true;
+    public TpvFolderWatch(string root, string filter) {
+        watcher = new FileSystemWatcher(root, filter) { IncludeSubdirectories = true, NotifyFilter = NotifyFilters.FileName | NotifyFilters.Size | NotifyFilters.LastWrite };
+        FileSystemEventHandler on = (s, e) => changed = true;
+        watcher.Created += on; watcher.Changed += on; watcher.Renamed += (s, e) => changed = true;
+        watcher.Error += (s, e) => changed = true;
+        watcher.EnableRaisingEvents = true;
+    }
+    // True once after something changed in the folder.
+    public bool Take() { if (!changed) return false; changed = false; return true; }
+}
+'@
+    $st.hlWatch = $null
+    try { if (Test-Path -LiteralPath $st.hlRoot) { $st.hlWatch = New-Object TpvFolderWatch($st.hlRoot, '*.fit') } } catch { $st.hlWatch = $null }
+    $st.hlFullScan = Get-Date
     function Get-RideFiles {
         $root = $st.hlRoot
         if (-not (Test-Path -LiteralPath $root)) { return @() }
@@ -3424,6 +4395,10 @@ public sealed class TpvGauge {
     function Update-HighlightWatch {
         try {
             if ($st.dataState -eq 'live' -and $st.routeName) { $st.hlRoute = [string]$st.routeName }
+            # Only listed when the folder watcher saw a change, while a new file is settling, or every 10 minutes.
+            $changed = $(if ($st.hlWatch) { $st.hlWatch.Take() } else { $true })
+            if (-not $changed -and -not $st.hlPending -and ((Get-Date) - $st.hlFullScan).TotalMinutes -lt 10) { return }
+            $st.hlFullScan = Get-Date
             $new = @(Get-RideFiles | Where-Object { $st.hlSeen[$_.FullName] -ne $_.Length } | Sort-Object LastWriteTime)
             if (-not $new.Count) { $st.hlPending = $null; return }
             $f = $new[0]
@@ -3718,7 +4693,7 @@ public sealed class TpvGauge {
     function Update-MusicHitTest {
         $want = $false
         $hwnd = [IntPtr]::Zero
-        if (-not $st.move -and -not $st.hidden -and $st.display['music'] -and $ui.MusicButtons.IsVisible) {
+        if (-not $st.move -and -not (Test-SideHidden) -and $st.display['music'] -and $ui.MusicButtons.IsVisible) {
             $source = [Windows.PresentationSource]::FromVisual($ui.MusicButtons)
             if ($source) {
                 $hwnd = $source.Handle
@@ -3744,7 +4719,8 @@ public sealed class TpvGauge {
     $ui.MusicNext.add_Click({ if (-not $st.move) { Invoke-Music 'next' } })
 
     # The default Background priority starves the timer while frames are being rendered.
-    $timer = New-Object Windows.Threading.DispatcherTimer ([Windows.Threading.DispatcherPriority]::Normal)
+    # Below input in the UI queue: clicks, the menu and dragging are always handled first.
+    $timer = New-Object Windows.Threading.DispatcherTimer ([Windows.Threading.DispatcherPriority]::Background)
     $timer.Interval = [TimeSpan]::FromMilliseconds(50)
     $timer.add_Tick({
         $st.tick++
@@ -3756,9 +4732,10 @@ public sealed class TpvGauge {
         if (Test-Hotkey 0x71) { Invoke-Music 'toggle' }
         if (Test-Hotkey 0x72) { Invoke-Music 'next' }
         if ($st.tick % 2 -eq 0 -and -not $st.partDrag) { Update-PartGrips }
+        if ($st.hudOn) { Update-HudClickZone; Send-GameKeys }
         if ($st.tick % 40 -eq 7) { foreach ($part in $parts) { if ($part.gripHwnd -and $part.active) { [void][TpvNative]::SetWindowPos($part.gripHwnd, [IntPtr](-1), 0, 0, 0, 0, 0x0013) } } }
         if ($st.display['music']) { Update-MusicHitTest }
-        if ($st.tick % 10 -eq 5 -and (($st.display['music'] -and -not $st.hidden) -or $st.phoneOn)) { Update-Music }
+        if ($st.tick % 10 -eq 5 -and (($st.display['music'] -and -not $st.hidden) -or $st.phoneOn -or $st.hudOn)) { Update-Music }
         if ($st.move) {
             $esc = ([TpvNative]::GetAsyncKeyState(0x1B) -band 0x8000) -ne 0
             if ($esc -and -not $st.escDown) { Switch-EditMode }
@@ -3772,6 +4749,7 @@ public sealed class TpvGauge {
         if ($st.tick % 20 -eq 10) { Sync-WbalPhrase }
         if ($st.tick % 2 -eq 1 -and ($st.party -or $st.partyShown)) { Update-RecordParty }
         if ($st.tick % 100 -eq 37) { Update-HighlightWatch }
+        if ($st.tick % 10 -eq 4) { Update-Hud }
         if ($st.tick % 20 -eq 17) {
             Update-Best30Display
             # New ride files: read again every 5 minutes outside a ride.
@@ -3794,12 +4772,12 @@ public sealed class TpvGauge {
         }
         $brakeGauge.SetTarget($st.target)
         $draftGauge.SetTarget($st.draftTarget)
-        if ($st.display['draftdial']) { $draftDial.SetValues([double](100 * $st.draftTarget), [double](100 * $st.target), [bool](-not $st.coach.realBrakeSeen)) }
+        if ($st.display['draftdial'] -or $st.hudOn) { $draftDial.SetValues([double](100 * $st.draftTarget), [double](100 * $st.target), [bool](-not $st.coach.realBrakeSeen)); if ($st.hudOn -and $st.tick % 2 -eq 0) { $hudDraftDial.SetValues([double](100 * $st.draftTarget), [double](100 * $st.target), [bool](-not $st.coach.realBrakeSeen)); $hud.SetDraftBrake([double](100 * $st.draftTarget), [double](100 * $st.target), [bool](-not $st.coach.realBrakeSeen)) } }
         $wbalGauge.SetTarget($st.wbalTarget)
         # The game gives where the wind comes from, clockwise from the rider's heading, and its speed in mm/s.
-        if ($st.display['winddial'] -and $st.tick % 2 -eq 0) {
+        if (($st.display['winddial'] -or $st.hudOn) -and $st.tick % 2 -eq 0) {
             $f = $st.lastFocus
-            if ($f -and $f.windAngle -is [ValueType] -and $f.windSpeed -is [ValueType]) { $windDial.SetValues([double]$f.windAngle, [double]$f.windSpeed / 1000) } else { $windDial.Clear() }
+            if ($f -and $f.windAngle -is [ValueType] -and $f.windSpeed -is [ValueType]) { $windDial.SetValues([double]$f.windAngle, [double]$f.windSpeed / 1000); $hudWindDial.SetValues([double]$f.windAngle, [double]$f.windSpeed / 1000); $mapWindDial.SetValues([double]$f.windAngle, [double]$f.windSpeed / 1000) } else { $windDial.Clear(); $hudWindDial.Clear(); $mapWindDial.Clear() }
         }
     })
 

@@ -71,6 +71,23 @@ public sealed class TpvRouteLocator {
     }
 
     public void Forget() { lastAlong = double.NaN; direction = 0; }
+
+    // For the HUD map: the road points, a GPS position in the file's meters, and the point at a distance along the road.
+    public double[] Xs { get { return xs; } }
+    public double[] Zs { get { return zs; } }
+    public double LastAlong { get { return lastAlong; } }
+    public double[] ToLocal(double latitude, double longitude) {
+        return new[] { (longitude - lonMid) * MetersPerDegree * cosMid, (latitude - latMid) * MetersPerDegree };
+    }
+    public double[] PointAt(double along) {
+        if (xs.Length < 2 || Length <= 0) return null;
+        if (Loop) { along %= Length; if (along < 0) along += Length; }
+        else if (along < 0 || along > Length) return null;
+        int lo = 0, hi = xs.Length - 1;
+        while (hi - lo > 1) { int mid = (lo + hi) / 2; if (cum[mid] <= along) lo = mid; else hi = mid; }
+        double seg = cum[hi] - cum[lo], t = seg > 0 ? (along - cum[lo]) / seg : 0;
+        return new[] { xs[lo] + t * (xs[hi] - xs[lo]), zs[lo] + t * (zs[hi] - zs[lo]) };
+    }
 }
 '@
 

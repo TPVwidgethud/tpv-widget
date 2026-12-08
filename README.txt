@@ -1,4 +1,4 @@
-﻿TPV Widget 2.7.1 - overlay for TrainingPeaks Virtual
+﻿TPV Widget 2.7.3 - overlay for TrainingPeaks Virtual
 ===================================================
 English | Svenska | Français
 
@@ -35,7 +35,8 @@ Use
   in the OTHER tab shows it again; switch the automatic card off with "Ride highlights at the end".
 - 30-day bests: your best power over 5 s, 30 s, 1 min, 5 min and 20 min in the last 30 days, read from the
   ride files the game saves on this PC (nothing is sent anywhere). The "30-day bests" block shows them with
-  their date and where you are now. Beat one during a ride and a "NEW 30-DAY BEST" message with confetti
+  one gauge per duration: filled to the best of the current ride (watts and % of the 30-day best, gold at a new best),
+  a white mark where you are now, and the 30-day best with its date on the right. Beat one during a ride and a "NEW 30-DAY BEST" message with confetti
   appears over the game (and on the phone), with the new value. Switch it off with "Record confetti".
   Nothing is celebrated on your very first ride, when there is no history yet.
 - Phone screen: ☰ > OTHER > Show on my phone shows a QR code. Scan it with a phone or tablet on the same
@@ -129,7 +130,8 @@ Användning
   stäng av det automatiska kortet med "Ride highlights at the end".
 - 30-dagarsrekord: din bästa effekt över 5 s, 30 s, 1 min, 5 min och 20 min de senaste 30 dagarna, läst från
   turfilerna som spelet sparar på datorn (inget skickas någonstans). Blocket "30-day bests" visar dem med
-  datum och var du ligger nu. Slår du ett under en tur visas "NEW 30-DAY BEST" med konfetti över spelet
+  en mätare per tid: fylld till turens bästa (watt och % av 30-dagarsrekordet, guld vid nytt rekord),
+  ett vitt streck där du ligger nu, och rekordet med datum till höger. Slår du ett under en tur visas "NEW 30-DAY BEST" med konfetti över spelet
   (och på telefonen), med det nya värdet. Stäng av det med "Record confetti". Inget firas på din allra
   första tur, när det inte finns någon historik än.
 - Telefonskärm: ☰ > OTHER > Show on my phone visar en QR-kod. Skanna den med en telefon eller surfplatta på
@@ -231,7 +233,8 @@ Utilisation
   réaffiche ; la carte automatique se désactive avec « Ride highlights at the end ».
 - Records sur 30 jours : votre meilleure puissance sur 5 s, 30 s, 1 min, 5 min et 20 min des 30 derniers
   jours, lue dans les fichiers de sortie que le jeu enregistre sur le PC (rien n'est envoyé nulle part). Le
-  bloc « 30-day bests » les affiche avec leur date et où vous en êtes. Battez-en un en course et un message
+  bloc « 30-day bests » les affiche en jauges, une par durée : remplie jusqu'au meilleur de la sortie en cours
+  (watts et % du record, dorée à un nouveau record), un trait blanc là où vous en êtes, et le record avec sa date à droite. Battez-en un en course et un message
   « NEW 30-DAY BEST » avec des confettis apparaît par-dessus le jeu (et sur le téléphone), avec la nouvelle
   valeur. Désactivable avec « Record confetti ». Rien n'est fêté lors de votre toute première sortie, faute
   d'historique.

@@ -306,6 +306,19 @@ public sealed class TpvRouteChart : FrameworkElement {
         return sb.Append("]}").ToString();
     }
 
+    // For the game HUD: n heights and gradients over the visible stretch (NaN where the road is unknown).
+    public double PastMeters { get { return Past; } }
+    public double[] Sample(int n, bool gradients) {
+        double[] r = new double[n];
+        double left = position - Past, right = position + Ahead;
+        for (int k = 0; k < n; k++) {
+            double m = left + (right - left) * k / (n - 1);
+            int i = slopes == null ? -1 : (int)Math.Floor((m - start) / bucket);
+            r[k] = (i < 0 || slopes == null || i >= slopes.Length || double.IsNaN(slopes[i])) ? double.NaN : gradients ? slopes[i] : ElevationAt(m);
+        }
+        return r;
+    }
+
     double ElevationAt(double meters) {
         double index = Math.Max(0, Math.Min(slopes.Length - 0.001, (meters - start) / bucket));
         int i = (int)Math.Floor(index);

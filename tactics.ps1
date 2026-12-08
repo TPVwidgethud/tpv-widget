@@ -73,6 +73,11 @@ function Format-Seconds([double]$Seconds) {
     return '{0}:{1:00}' -f [math]::Floor($total / 60), ($total % 60)
 }
 
+# The game gives the leading group a gap of 65535 s (no group ahead of it): that is 0 to the leader.
+function Repair-GroupGaps($Groups) {
+    foreach ($g in @($Groups)) { if ($g -and $g.timeGap1 -is [ValueType] -and [double]$g.timeGap1 -ge 65535000) { $g.timeGap1 = 0 } }
+}
+
 # Your gap to the race leader, from any group leader among the riders near you; then the groups around you.
 function Get-GroupGaps($Groups, $Riders, [string]$Me) {
     $list = @($Groups | Where-Object { $_ -and $_.timeGap1 -is [ValueType] })
