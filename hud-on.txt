@@ -1,0 +1,1 @@
+This file offers the game HUD in the menu (HUD tab). Delete it to hide the HUD.

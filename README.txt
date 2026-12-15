@@ -1,11 +1,11 @@
-﻿TPV Widget 2.7.3 - overlay for TrainingPeaks Virtual
+﻿TPV Widget 2.7.43 - overlay for TrainingPeaks Virtual
 ===================================================
 English | Svenska | Français
 
 ENGLISH
 -------
 An always-on-top widget shown over the TrainingPeaks Virtual (TPV) window: W'bal gauge, power,
-draft and braking, corner advice, profile of the road ahead, next climb, graphs.
+draft and braking, corner advice, profile of the road ahead, next climb with its own profile coloured by slope, graphs.
 It never touches the game: it only reads the data TPV publishes.
 
 Nothing to install
@@ -27,6 +27,22 @@ Use
   Minimal) keeps its own displayed items, layout and position; changes are saved in the selected one.
 - Moving: drag ☰ to move part 1, and the ✥ grip that appears above the corner of part 2 or 3 when the mouse is over it, no
   menu needed. ☰ > LAYOUT > Lock positions hides the grips so nothing moves by accident.
+- Game HUD (new, off until you turn it on): the HUD tab of the menu (or DISPLAY > GAME HUD) lays a HUD over the
+  game window, or double-click "Start TPV HUD.cmd" to get only the HUD, without the widget windows (a TPV HUD icon
+  near the clock opens its settings; Ctrl+Alt+F11 opens the menu over the game). It shows while you ride and the
+  game is the front window of its screen, follows the window's size, and folds away while you use the game's menus.
+  Top banner, from the game's left edge to its minimap: event line (name, position, lap, groups, distance, climbing,
+  WATCHING, countdown to your next event), 30-day best efforts, W'bal gauge, 8 stats, power / heart rate / cadence,
+  virtual gear and tactical position LEFT / RIGHT (read from the game's own indicator, so the bike's buttons work
+  too), a strip of values you choose, and W'bal, draft and brake bars. Also: coach messages, the W'bal phrase, the
+  groups around you with their gap trend (events only), a wind dial over the game's own, and the next climb from
+  1 km before its foot (length, average slope, coloured profile, time to the top at your current power); with best
+  efforts shown, the climb goes under them and they keep only the 2 closest to a record.
+  The arrow next to the banner's menu button folds the HUD into a small pill (SHOW brings it back).
+  "EDIT THE HUD ON THE GAME" (HUD tab): drag a part to move it, its yellow edges = width / height, right-click = hide
+  or show it, double-click = as it was, DONE ends. Sizes, parts and values are chosen in the HUD tab.
+  The game's own map and nearest riders list stay visible. Only the + and - keys are watched (virtual gear) while
+  the game is in front; nothing else you type is kept.
 - Ride highlights: when the game saves the ride file at the end of a session, the widget shows a summary
   card of the ride: duration, distance, elevation, power (average, normalized, intensity, TSS), heart rate,
   a power graph coloured by zone, time in zones, best efforts (gold when a 30-day best was beaten) and a few
@@ -100,7 +116,7 @@ Documents\TPVirtual\Broadcast holds a focus.json file that keeps updating.
 SVENSKA
 -------
 En widget som alltid ligger överst, ovanpå fönstret för TrainingPeaks Virtual (TPV): W'bal-mätare,
-effekt, draft och inbromsning, kurvråd, profil för vägen framåt, nästa backe, grafer.
+effekt, draft och inbromsning, kurvråd, profil för vägen framåt, nästa backe med sin egen profil färgad efter lutning, grafer.
 Den rör aldrig spelet: den läser bara de data som TPV publicerar.
 
 Inget att installera
@@ -122,6 +138,22 @@ Användning
   Stream, Minimal) har egna visade delar, layout och position; ändringar sparas i den valda profilen.
 - Flytta: dra ☰ för att flytta del 1, och greppet ✥ som visas ovanför hörnet på del 2 eller 3 när musen är över den, för att flytta
   den delen, utan meny. ☰ > LAYOUT > Lock positions döljer greppen så att inget flyttas av misstag.
+- Spelets HUD (nytt, av tills du slår på den): menyns flik HUD (eller DISPLAY > GAME HUD) lägger en HUD över
+  spelfönstret, eller dubbelklicka på "Start TPV HUD.cmd" för att bara få HUD:en, utan widgetfönstren (en TPV
+  HUD-ikon vid klockan öppnar inställningarna; Ctrl+Alt+F11 öppnar menyn över spelet). Den syns medan du cyklar och
+  spelet är det främsta fönstret på sin skärm, följer fönstrets storlek och viks undan när du använder spelets menyer.
+  Banderoll upptill, från spelets vänsterkant till minikartan: eventrad (namn, placering, varv, grupper, distans,
+  höjdmeter, WATCHING, nedräkning till ditt nästa event), bästa insatser 30 dagar, W'bal-mätare, 8 värden, effekt /
+  puls / kadens, virtuell växel och taktiskt läge LEFT / RIGHT (läst från spelets egen indikator, så cykelns knappar
+  fungerar också), en remsa med värden du väljer, och staplar för W'bal, drafting och broms. Dessutom: coachens
+  meddelanden, W'bal-frasen, grupperna runt dig med lucktrend (bara i event), en vindmätare över spelets egen, och
+  nästa backe från 1 km före foten (längd, snittlutning, färgad profil, tid till toppen med din nuvarande effekt);
+  när bästa insatser visas hamnar backen under dem och de behåller bara de 2 som är närmast ett rekord.
+  Pilen bredvid banderollens menyknapp viker ihop HUD:en till en liten etikett (SHOW tar tillbaka den).
+  "EDIT THE HUD ON THE GAME" (fliken HUD): dra en del för att flytta den, gula kanter = bredd / höjd, högerklick =
+  dölj eller visa, dubbelklick = som förut, DONE avslutar. Storlekar, delar och värden väljs i fliken HUD.
+  Spelets egen karta och lista över närmaste åkare syns kvar. Bara tangenterna + och - bevakas (virtuell växel)
+  medan spelet är i förgrunden; inget annat du skriver sparas.
 - Turens höjdpunkter: när spelet sparar turfilen i slutet av en session visar widgeten ett sammanfattningskort:
   tid, distans, höjdmeter, effekt (snitt, normaliserad, intensitet, TSS), puls, en effektgraf färgad efter
   zon, tid i zoner, bästa insatser (guld när ett 30-dagarsrekord slogs) och några höjdpunkter (lägsta W'bal,
@@ -200,7 +232,7 @@ FRANÇAIS
 --------
 Un widget toujours au premier plan, affiché par-dessus la fenêtre de TrainingPeaks Virtual (TPV) :
 jauge W'bal, puissance, draft et freinage, conseils de virage, profil de la route à venir,
-prochaine montée, graphiques. Il ne touche pas au jeu : il lit seulement les données que TPV publie.
+prochaine montée avec son profil coloré selon la pente, graphiques. Il ne touche pas au jeu : il lit seulement les données que TPV publie.
 
 Rien à installer
 1. Conseillé : avant de décompresser, clic droit sur le fichier .zip > Propriétés > cochez
@@ -224,6 +256,25 @@ Utilisation
 - Déplacer : glissez ☰ pour déplacer la partie 1, et la poignée ✥ qui apparaît au-dessus du coin de la partie 2 ou 3 au survol de la souris,
   pour déplacer cette partie, sans passer par le menu. ☰ > LAYOUT > Lock positions masque les poignées
   pour que rien ne bouge par erreur.
+- HUD du jeu (nouveau, éteint tant que vous ne l'allumez pas) : l'onglet HUD du menu (ou DISPLAY > GAME HUD) pose
+  un HUD sur la fenêtre du jeu, ou double-cliquez sur « Start TPV HUD.cmd » pour n'avoir que le HUD, sans les
+  fenêtres du widget (une icône TPV HUD près de l'horloge ouvre ses réglages ; Ctrl+Alt+F11 ouvre le menu sur le
+  jeu). Il s'affiche pendant que vous roulez et que le jeu est la fenêtre de devant sur son écran, suit la taille de
+  la fenêtre et se range quand vous utilisez les menus du jeu.
+  Bandeau du haut, du bord gauche du jeu à sa minicarte : ligne de l'épreuve (nom, position, tour, groupes, distance,
+  dénivelé, WATCHING, compte à rebours de votre prochain événement), meilleurs efforts sur 30 jours, jauge W'bal,
+  8 valeurs, puissance / cardio / cadence, braquet virtuel et position tactique LEFT / RIGHT (lue sur l'indicateur du
+  jeu lui-même, donc les boutons du vélo marchent aussi), une bande de valeurs au choix, et les barres W'bal,
+  aspiration et frein. Aussi : les messages du coach, la phrase W'bal, les groupes autour de vous avec la tendance des
+  écarts (en épreuve seulement), un cadran de vent sur celui du jeu, et la prochaine bosse dès 1 km avant son pied
+  (longueur, pente moyenne, profil coloré, temps jusqu'au sommet à votre puissance du moment) ; si les meilleurs
+  efforts sont affichés, la bosse se place dessous et ils ne gardent que les 2 plus proches d'un record.
+  La flèche à côté du bouton menu du bandeau replie le HUD en une petite pastille (SHOW le fait revenir).
+  « EDIT THE HUD ON THE GAME » (onglet HUD) : glissez une partie pour la déplacer, ses bords jaunes = largeur /
+  hauteur, clic droit = la cacher ou l'afficher, double-clic = comme avant, DONE termine. Tailles, parties et valeurs
+  se choisissent dans l'onglet HUD.
+  La carte et la liste des coureurs proches du jeu restent visibles. Seules les touches + et - sont surveillées
+  (braquet virtuel) quand le jeu est devant ; rien d'autre de ce que vous tapez n'est gardé.
 - Résumé de sortie : quand le jeu enregistre le fichier de la sortie en fin de session, le widget affiche une
   carte récapitulative : durée, distance, dénivelé, puissance (moyenne, normalisée, intensité, TSS), cardio,
   un graphique de puissance coloré par zone, le temps par zone, les meilleurs efforts (en or quand un record

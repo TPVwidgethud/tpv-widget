@@ -1,6 +1,8 @@
 ﻿# Starts TPV Widget from this folder. Nothing is installed: settings and learned data stay in this folder.
 # Before starting, looks for a newer version published on GitHub (TPVwidgethud/tpv-widget) and offers to install it.
 # To never be asked, create an empty file named no-update.txt in this folder.
+# -HudOnly (used by "Start TPV HUD.cmd"): only the HUD over the game, without the widget windows.
+param([switch]$HudOnly)
 $ErrorActionPreference = 'Stop'
 $folder = $PSScriptRoot
 $overlay = Join-Path $folder 'overlay.ps1'
@@ -147,7 +149,9 @@ try { Update-Widget } catch { Write-UpdateLog "update check skipped: $($_.Except
 $log = Join-Path $folder 'overlay.log'
 $before = $(if (Test-Path -LiteralPath $log) { (Get-Item -LiteralPath $log).LastWriteTimeUtc } else { [datetime]::MinValue })
 $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-$widget = Start-Process $powershell -ArgumentList '-NoProfile', '-STA', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-File', "`"$overlay`"" -WorkingDirectory $folder -PassThru
+$arguments = @('-NoProfile', '-STA', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-File', "`"$overlay`"")
+if ($HudOnly) { $arguments += '-HudOnly' }
+$widget = Start-Process $powershell -ArgumentList $arguments -WorkingDirectory $folder -PassThru
 # A widget that stops within a few seconds failed to start (one already running just exits quietly).
 Start-Sleep -Seconds 8
 if ($widget.HasExited -and (Test-Path -LiteralPath $log) -and (Get-Item -LiteralPath $log).LastWriteTimeUtc -gt $before) {

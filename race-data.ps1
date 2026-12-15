@@ -237,6 +237,9 @@ function Get-NextClimb($RouteData, [double]$Position, [double]$MinLength = 200, 
         if ($length -ge $MinLength -and $average -ge $MinAverage) {
             $inClimb = ($k -eq $start)
             if ($inClimb) { $length = [math]::Max($size, ($lastUp + 1) * $size - $Position) }
+            # Where the whole climb starts (already ridden part included) and ends.
+            $first = $k
+            if ($inClimb) { while ($slopes.ContainsKey($first - 1) -and [double]$slopes[$first - 1] -ge 1.5 -and $k - $first -lt 400) { $first-- } }
             return @{
                 status = 'found'
                 inClimb = $inClimb
@@ -244,6 +247,8 @@ function Get-NextClimb($RouteData, [double]$Position, [double]$MinLength = 200, 
                 length = $length
                 average = $average
                 gain = $length * $average / 100
+                from = $first * $size
+                to = ($lastUp + 1) * $size
             }
         }
         $k = $lastUp + 1

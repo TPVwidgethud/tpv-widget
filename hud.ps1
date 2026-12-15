@@ -1,14 +1,16 @@
 ﻿# Game HUD mode: one transparent, click-through layer over the game window, laid out like the game's own HUD
 # (stats top left, power in the middle, map top right, groups and nearest riders on the right, road profile at
 # the bottom). It follows the window's size and shape; everything is drawn for 1920 x 1010 and scaled.
-Add-Type -ReferencedAssemblies ([Windows.FrameworkElement].Assembly.Location), ([Windows.UIElement].Assembly.Location), ([Windows.Threading.Dispatcher].Assembly.Location), 'System.Xaml' @'
+Add-Type -ReferencedAssemblies ([Windows.FrameworkElement].Assembly.Location), ([Windows.UIElement].Assembly.Location), ([Windows.Threading.Dispatcher].Assembly.Location), 'System.Xaml', 'System.Drawing' @'
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Threading;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Reflection;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -17,6 +19,106 @@ using System.Windows.Threading;
 
 // ---- the game's virtual gear keys: + and - pressed while the game is in front (its log, which has the gear, is locked during a ride).
 // Only those keys are looked at; nothing else typed is kept. Own thread, so a busy widget never slows the keyboard.
+// The tactical position as the game itself shows it (user: set by the Kickr Bike's buttons, which never reach the
+// keyboard, and the game puts it back to the middle by itself after a while). Top left, under the gear box, the game
+// draws a small navy box with two arrows only while LEFT or RIGHT is on; the active arrow is white, the other grey.
+// The game window alone is copied (PrintWindow: the HUD over it is not in the copy) twice a second while Active.
+// Side: -1 left, 0 middle, 1 right, -2 unknown (no game window, copy failed, not riding).
+public static class TpvTacticReader {
+    [DllImport("user32.dll")] static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
+    [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h, out RC r);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+    struct RC { public int L, T, R, B; }
+    public static volatile bool Active;
+    public static volatile int Side = -2;
+    public static volatile int[] GamePids = new int[0];
+    public static volatile string LastError;
+    static Thread thread;
+    static System.Drawing.Bitmap bmp;
+    static readonly object gate = new object();
+    public static void Start() {
+        lock (gate) {
+            if (thread != null) return;
+            thread = new Thread(Loop) { IsBackground = true, Name = "TPV tactic reader", Priority = ThreadPriority.BelowNormal };
+            thread.Start();
+        }
+    }
+    static void Loop() {
+        while (true) {
+            try { Side = Active ? ReadOnce() : -2; } catch (Exception x) { Side = -2; LastError = x.Message; }
+            Thread.Sleep(500);
+        }
+    }
+    static IntPtr GameWindow() {
+        foreach (int pid in GamePids) {
+            try { using (System.Diagnostics.Process p = System.Diagnostics.Process.GetProcessById(pid)) { if (p.MainWindowHandle != IntPtr.Zero) return p.MainWindowHandle; } } catch { }
+        }
+        return IntPtr.Zero;
+    }
+    // Places measured on a 2560 x 1440 game window; the game's panels scale with its height.
+    static System.Drawing.Rectangle Sc(int x0, int y0, int x1, int y1, double k) {
+        int a = (int)Math.Round(x0 * k), b = (int)Math.Round(y0 * k);
+        return new System.Drawing.Rectangle(a, b, Math.Max(2, (int)Math.Round(x1 * k) - a), Math.Max(2, (int)Math.Round(y1 * k) - b));
+    }
+    public static int ReadOnce() {
+        IntPtr h = GameWindow();
+        if (h == IntPtr.Zero || IsIconic(h)) return -2;
+        RC r;
+        if (!GetClientRect(h, out r)) return -2;
+        int w = r.R - r.L, hh = r.B - r.T;
+        if (w < 400 || hh < 300) return -2;
+        if (bmp == null || bmp.Width != w || bmp.Height != hh) { if (bmp != null) bmp.Dispose(); bmp = new System.Drawing.Bitmap(w, hh, System.Drawing.Imaging.PixelFormat.Format32bppRgb); }
+        using (System.Drawing.Graphics g = System.Drawing.Graphics.FromImage(bmp)) {
+            IntPtr dc = g.GetHdc();
+            bool ok;
+            try { ok = PrintWindow(h, dc, 3); } finally { g.ReleaseHdc(dc); }
+            if (!ok) return -2;
+        }
+        double k = hh / 1440.0;
+        System.Drawing.Rectangle box = Sc(545, 180, 715, 232, k), left = Sc(560, 185, 620, 225, k), right = Sc(640, 185, 700, 225, k);
+        System.Drawing.Imaging.BitmapData d = bmp.LockBits(new System.Drawing.Rectangle(0, 0, w, hh), System.Drawing.Imaging.ImageLockMode.ReadOnly, System.Drawing.Imaging.PixelFormat.Format32bppRgb);
+        try {
+            int n, navy, bright, nl, nr, bl, br, x, ml, mr;
+            Count(d, box, out n, out navy, out bright, out x);
+            // A black copy (game not drawn) or no navy box: the middle, unless nothing was drawn at all.
+            if (n == 0) return -2;
+            if (navy < n * 0.55) return AllDark(d, box) ? -2 : 0;
+            Count(d, left, out nl, out x, out bl, out ml);
+            Count(d, right, out nr, out x, out br, out mr);
+            LastLeft = ml; LastRight = mr;
+            // The active arrow shrinks and fades from white (255) to the grey of the other one (about 120) as its time
+            // runs out (user; measured over 40 s), then the box goes: whichever arrow is lighter is the one on.
+            if (ml > mr + 10) return -1;
+            if (mr > ml + 10) return 1;
+            return 0;
+        } finally { bmp.UnlockBits(d); }
+    }
+    public static volatile int LastLeft, LastRight;
+    static void Count(System.Drawing.Imaging.BitmapData d, System.Drawing.Rectangle a, out int n, out int navy, out int bright, out int max) {
+        n = 0; navy = 0; bright = 0; max = 0;
+        byte[] row = new byte[a.Width * 4];
+        for (int y = a.Top; y < a.Bottom && y < d.Height; y += 1) {
+            Marshal.Copy(new IntPtr(d.Scan0.ToInt64() + (long)y * d.Stride + a.Left * 4), row, 0, row.Length);
+            for (int i = 0; i < a.Width; i += 1) {
+                int b = row[i * 4], g = row[i * 4 + 1], r = row[i * 4 + 2], l = (r + g + b) / 3;
+                n++;
+                if (l > max) max = l;
+                if (l > 150) bright++;
+                else if (b > r + 40 && l < 110) navy++;
+            }
+        }
+    }
+    static bool AllDark(System.Drawing.Imaging.BitmapData d, System.Drawing.Rectangle a) {
+        System.Drawing.Rectangle big = new System.Drawing.Rectangle(0, 0, Math.Min(d.Width, a.Right * 3), Math.Min(d.Height, a.Bottom * 3));
+        byte[] row = new byte[big.Width * 4];
+        for (int y = 0; y < big.Height; y += 8) {
+            Marshal.Copy(new IntPtr(d.Scan0.ToInt64() + (long)y * d.Stride), row, 0, row.Length);
+            for (int i = 0; i < big.Width; i += 8) if (row[i * 4] + row[i * 4 + 1] + row[i * 4 + 2] > 30) return false;
+        }
+        return true;
+    }
+}
+
 public static class TpvGearKeys {
     delegate IntPtr HookProc(int code, IntPtr w, IntPtr l);
     [DllImport("user32.dll")] static extern IntPtr SetWindowsHookEx(int id, HookProc proc, IntPtr mod, uint thread);
@@ -34,6 +136,10 @@ public static class TpvGearKeys {
     public static volatile int[] GamePids = new int[0];
     public static int Presses;
     public static volatile bool Hooked;
+    // The tactical position: the game's left / right arrows (help.trainingpeaks.com: one press moves you left or
+    // right of the automatic line). -1 left, 0 automatic line, 1 right: from one side the opposite arrow brings you back
+    // to the middle (user). SideSeq counts the presses; Side is put back to 0 by the widget between rides.
+    public static volatile int Side, SideSeq;
     public static void Start() {
         if (thread != null) return;
         thread = new System.Threading.Thread(() => {
@@ -60,6 +166,7 @@ public static class TpvGearKeys {
                         down[vk] = true;
                         int step = Step(vk);
                         if (step != 0 && GameInFront()) { System.Threading.Interlocked.Add(ref delta, step); System.Threading.Interlocked.Increment(ref Presses); }
+                        else if ((vk == 0x25 || vk == 0x27) && GameInFront()) { int dir = vk == 0x25 ? -1 : 1; Side = Side == -dir ? 0 : dir; SideSeq++; }
                     }
                 }
             }
@@ -163,6 +270,11 @@ public static class TpvHudNative {
         RECT r;
         if (GetWindowRect(hud, out r) && r.Left == a[0] && r.Top == a[1] && r.Right - r.Left == a[2] && r.Bottom - r.Top == a[3]) return;
         SetWindowPos(hud, new IntPtr(-1), a[0], a[1], a[2], a[3], 0x0010 | 0x0200);
+    }
+    public static void PlaceAt(IntPtr h, int[] a) {
+        RECT r;
+        if (GetWindowRect(h, out r) && r.Left == a[0] && r.Top == a[1] && r.Right - r.Left == a[2] && r.Bottom - r.Top == a[3]) return;
+        SetWindowPos(h, IntPtr.Zero, a[0], a[1], a[2], a[3], 0x0010 | 0x0004 | 0x0200);
     }
 }
 
@@ -375,6 +487,423 @@ public sealed class TpvMapWindow {
     }
 }
 
+// ---- what the widget hands to the HUD: plain values only, never a screen object, so the HUD can draw on its own
+// thread. The widget fills one TpvHudData, then TpvHudLink.Commit() publishes a copy of it; the HUD side takes the
+// newest with Take() and applies it. Nothing here ever waits on the HUD: a stuck HUD only leaves its copy untaken.
+public sealed class TpvHudData {
+    public const int Modules = 19;
+    public bool[] Show = { true, true, true, true, true, true, true, true, true, true, true, true, false, false, true, true, true, true, true };
+    public double[] Size = Ones(), SizeW = Ones(), SizeH = Ones(), OffX = new double[Modules], OffY = new double[Modules];
+    static double[] Ones() { double[] a = new double[Modules]; for (int i = 0; i < Modules; i++) a[i] = 1; return a; }
+    public bool Live;
+    public string AlertText, AlertSub;
+    public bool AlertFast;
+    public string PhraseText;
+    public Brush PhraseBrush;
+    public string BoxLabel, BoxValue, BoxNote;
+    public string[] StatLabels = { "TIME", "RIDE", "DIST", "SPEED", "CLIMB", "AVG", "TSS", "WORK" };
+    public string[] StatValues = new string[8], StatUnits = new string[8];
+    public string[] StripLabels = new string[16], StripValues = new string[16], StripUnits = new string[16];
+    public string StripWatch = "", StripEvent = "";
+    // The game info line: label (may be empty) and value, most important first.
+    public string[] InfoLabels = new string[0], InfoValues = new string[0];
+    public bool[] Retired = new bool[Modules];
+    public string Hr, HrSub, Power, PowerSub, Cadence, CadenceSub;
+    public double PowerNow = double.NaN, Ftp = 250, HrNow = double.NaN, HrMax = 185, WbalPct = double.NaN;
+    public string WbalText;
+    public double WindFrom = double.NaN, WindKmh, SlopeNow = double.NaN;
+    public string GroupsTop, ResultsFooter, ProfileText;
+    // Best efforts: 30-day best (Ref), best of this ride (Ride), now (Now), in watts (NaN or 0 = unknown); Date of the best.
+    public string[] BestLabels = { "5 S", "30 S", "1 MIN", "5 MIN", "20 MIN" }, BestDate = new string[5];
+    public double[] BestRef = new double[5], BestRide = new double[5], BestNow = new double[5];
+    public bool[] BestRecord = new bool[5];
+    public string BestNote;
+    public sealed class Group { public string Label, Sub, After, Trend, Leader; public int Size, Tone; public bool Mine; }
+    public sealed class Result { public string Pos, Name, Country, Time; public bool Me; }
+    public List<Group> Groups = new List<Group>();
+    public List<Result> Results = new List<Result>();
+    public double[] ProfH, ProfS;
+    public double ProfPast, ProfAhead;
+    public double[] MarkM = new double[0];
+    public string[] MarkName = new string[0];
+    // How many layout changes made on the HUD (move, size, hide) the widget had taken when it filled this.
+    public long LayoutSeq;
+    // Not riding (game menus, pen before the start, no data): only WaitText at the top.
+    public bool Waiting;
+    public string WaitText;
+    // The bars at the bottom of the top panel (user's choice).
+    public bool BarWbal = true, BarDraft = true, BarBrake = true;
+    // Next climb (module 18): On = a climb within 20 km; In = riding it. Dist to its foot, Len / Gain what is left (whole climb before it),
+    // Avg / Max slope in %, Next = slope of the next 200 m (NaN off it), Slopes every Step m from its foot, Done = m of it ridden,
+    // Eta = seconds to the top at Watts (NaN = unknown).
+    public bool ClimbOn, ClimbIn;
+    public double ClimbDist, ClimbLen, ClimbAvg, ClimbGain, ClimbMax, ClimbNext = double.NaN, ClimbDone, ClimbStep = 50, ClimbEta = double.NaN, ClimbWatts;
+    public double[] ClimbSlopes = new double[0];
+
+    public void ClearGroups() { Groups.Clear(); }
+    // tone: 0 neutral, 1 good for you (green), 2 bad for you (orange).
+    public void AddGroup(string label, string sub, int size, bool mine, string after, string trend, int tone, string leader = "") { Groups.Add(new Group { Label = label, Sub = sub, Size = size, Mine = mine, After = after, Trend = trend, Tone = tone, Leader = leader }); }
+    public void ClearResults() { Results.Clear(); }
+    public void AddResult(string pos, string name, string country, string time, bool me) { Results.Add(new Result { Pos = pos, Name = name, Country = country, Time = time, Me = me }); }
+    public void SetProfile(double[] heights, double[] slopes, double past, double ahead) { ProfH = heights; ProfS = slopes; ProfPast = past; ProfAhead = ahead; }
+    public void SetMarks(double[] meters, string[] names) { MarkM = meters ?? new double[0]; MarkName = names ?? new string[0]; }
+
+    // A copy the widget may go on changing without touching it.
+    public TpvHudData Copy() {
+        TpvHudData c = (TpvHudData)MemberwiseClone();
+        c.Show = (bool[])Show.Clone(); c.Size = (double[])Size.Clone(); c.SizeW = (double[])SizeW.Clone(); c.SizeH = (double[])SizeH.Clone();
+        c.OffX = (double[])OffX.Clone(); c.OffY = (double[])OffY.Clone();
+        c.StatLabels = Dup(StatLabels); c.StatValues = Dup(StatValues); c.StatUnits = Dup(StatUnits);
+        c.StripLabels = Dup(StripLabels); c.StripValues = Dup(StripValues); c.StripUnits = Dup(StripUnits);
+        c.InfoLabels = Dup(InfoLabels); c.InfoValues = Dup(InfoValues); c.Retired = (bool[])Retired.Clone();
+        c.Groups = new List<Group>(Groups); c.Results = new List<Result>(Results);
+        c.ProfH = ProfH == null ? null : (double[])ProfH.Clone(); c.ProfS = ProfS == null ? null : (double[])ProfS.Clone();
+        c.MarkM = (double[])MarkM.Clone(); c.MarkName = Dup(MarkName);
+        c.BestLabels = Dup(BestLabels); c.BestDate = Dup(BestDate); c.BestRecord = (bool[])BestRecord.Clone();
+        c.BestRef = (double[])BestRef.Clone(); c.BestRide = (double[])BestRide.Clone(); c.BestNow = (double[])BestNow.Clone();
+        c.ClimbSlopes = ClimbSlopes == null ? new double[0] : (double[])ClimbSlopes.Clone();
+        // A brush belongs to the thread that made it, unless frozen.
+        if (PhraseBrush != null && !PhraseBrush.IsFrozen) { Brush b = PhraseBrush.CloneCurrentValue(); b.Freeze(); c.PhraseBrush = b; }
+        return c;
+    }
+    static string[] Dup(string[] a) { return a == null ? null : (string[])a.Clone(); }
+}
+
+// One hand-over: the newest data (null if none since the last one), the gauge calls since then, the draft / brake bars.
+public sealed class TpvHudUpdate {
+    public TpvHudData Data;
+    public List<TpvHudLink.DialCall> Calls = new List<TpvHudLink.DialCall>();
+    public bool HasBar, BarEstimated;
+    public double BarDraft, BarBrake;
+}
+
+public sealed class TpvHudLink {
+    public sealed class DialCall { public int Module; public string Method; public object[] Args; }
+    // What the widget fills (its own, never handed over as is).
+    public readonly TpvHudData Data = new TpvHudData();
+    readonly object gate = new object();
+    TpvHudData pending;
+    readonly List<DialCall> calls = new List<DialCall>();
+    bool barNew, barEst;
+    double barDraft, barBrake;
+    public int Commits, Takes;
+
+    // Publishes a copy of Data; an older copy not taken yet is simply replaced.
+    public void Commit() {
+        TpvHudData c = Data.Copy();
+        lock (gate) { pending = c; Commits++; }
+    }
+    // A call on one of the gauges shown in the HUD (modules 11 to 14), e.g. Dial(12, "SetValues", w, ftp, avg, wkg).
+    // Only the last call of each kind is kept until the HUD takes it, in the order they came.
+    public void Dial(int module, string method, params object[] args) {
+        object[] a = new object[args == null ? 0 : args.Length];
+        for (int i = 0; i < a.Length; i++) a[i] = Plain(args[i]);
+        lock (gate) {
+            for (int i = calls.Count - 1; i >= 0; i--) if (calls[i].Module == module && calls[i].Method == method) calls.RemoveAt(i);
+            calls.Add(new DialCall { Module = module, Method = method, Args = a });
+            if (calls.Count > 64) calls.RemoveAt(0);
+        }
+    }
+    // PowerShell may hand a value over wrapped: keep only the value itself.
+    static object Plain(object v) {
+        if (v == null) return null;
+        PropertyInfo p = v.GetType().FullName == "System.Management.Automation.PSObject" ? v.GetType().GetProperty("BaseObject") : null;
+        return p != null ? p.GetValue(v, null) : v;
+    }
+    public void SetDraftBrake(double draftPercent, double brakePercent, bool brakeEstimated) {
+        lock (gate) { barDraft = draftPercent; barBrake = brakePercent; barEst = brakeEstimated; barNew = true; }
+    }
+    // HUD side: everything new since the last call, or null.
+    public TpvHudUpdate Take() {
+        lock (gate) {
+            if (pending == null && calls.Count == 0 && !barNew) return null;
+            TpvHudUpdate u = new TpvHudUpdate { Data = pending, HasBar = barNew, BarDraft = barDraft, BarBrake = barBrake, BarEstimated = barEst };
+            u.Calls.AddRange(calls);
+            pending = null; calls.Clear(); barNew = false; Takes++;
+            return u;
+        }
+    }
+}
+
+// ---- the HUD on its own thread ----
+// Its window, its place over the game and its drawing never wait on the widget, and the widget never waits on it:
+// data comes through TpvHudLink, the widget's few orders (Wanted, SetEditing, Select) are plain fields read at the
+// HUD's next tick, and what the rider does on the HUD (move, size, hide, select, done) comes back as events in a
+// queue. Errors on the HUD's thread are caught and handed to the widget's log; after 10 in 10 s the HUD stops
+// (Failed) rather than take the widget down.
+public sealed class TpvHudHost {
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] static extern IntPtr GetWindowLongPtr(IntPtr h, int i);
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] static extern IntPtr SetWindowLongPtr(IntPtr h, int i, IntPtr v);
+    readonly TpvHudLink link;
+    readonly Type[] gauges;
+    readonly int mine = System.Diagnostics.Process.GetCurrentProcess().Id;
+    // gauges: the types shown as modules 11 to 14 (W'bal gauge, power, draft / brake, wind); the HUD makes its own.
+    public TpvHudHost(TpvHudLink link, Type[] gauges) { this.link = link; this.gauges = gauges ?? new Type[0]; }
+
+    // ---- set by the widget ----
+    public volatile bool Wanted;
+    // Tests only: a window standing for the game's.
+    public IntPtr TestGame = IntPtr.Zero;
+    volatile bool wantEditing;
+    int wantSelected = int.MinValue;
+    public void SetEditing(bool on) { wantEditing = on; }
+    public void Select(int module) { Interlocked.Exchange(ref wantSelected, module); }
+    // Tests only: makes the HUD's thread hang for ms milliseconds, or fail once when ms < 0.
+    public void TestFault(int ms) {
+        Session c = current;
+        if (c == null) return;
+        c.Disp.BeginInvoke(new Action(() => { if (ms < 0) throw new InvalidOperationException("test fault"); System.Threading.Thread.Sleep(ms); }));
+    }
+
+    // ---- read by the widget ----
+    public volatile bool Running, Visible, Failed;
+    public volatile int[] GamePids = new int[0];
+    public volatile int Selected = -1;
+    public volatile int Ticks, Errors;
+    long beat, layoutTaken;
+    // When the HUD last ticked (UTC ticks): a stuck HUD shows here.
+    public long Beat { get { return Interlocked.Read(ref beat); } }
+    public long LayoutTaken { get { return Interlocked.Read(ref layoutTaken); } }
+    readonly ConcurrentQueue<string> events = new ConcurrentQueue<string>(), errors = new ConcurrentQueue<string>();
+    TpvHudData layout = new TpvHudData();
+    public bool TryEvent(out string e) {
+        if (!events.TryDequeue(out e)) return false;
+        if (e == "moved" || e == "resized" || e == "show") Interlocked.Increment(ref layoutTaken);
+        return true;
+    }
+    public bool TryError(out string e) { return errors.TryDequeue(out e); }
+    // The places, sizes and parts shown, as the HUD had them at its last event.
+    public TpvHudData LayoutCopy() { return Volatile.Read(ref layout); }
+
+    // ---- starting and stopping ----
+    sealed class Session {
+        public int Gen;
+        public Dispatcher Disp;
+        public TpvHud Hud;
+        public Window Win, MenuWin, ShrinkWin;
+        public IntPtr Hwnd, Game, MenuHwnd, ShrinkHwnd;
+        public int[] Area;
+        public DateTime GameAt = DateTime.MinValue;
+        public bool Editing, EditLeft;
+        public string ApplyError;
+    }
+    readonly object gate = new object();
+    int gen;
+    Session current;
+    long layoutSent;
+    readonly Queue<DateTime> recent = new Queue<DateTime>();
+
+    public void Start() {
+        lock (gate) {
+            if (Running) return;
+            Running = true; Visible = false; Failed = false;
+            int g = ++gen;
+            System.Threading.Thread t = new System.Threading.Thread(() => Run(g)) { IsBackground = true, Name = "TPV HUD" };
+            t.SetApartmentState(ApartmentState.STA);
+            t.Start();
+        }
+    }
+    public void Stop() {
+        Dispatcher dd = null;
+        lock (gate) { Running = false; Visible = false; if (current != null) { dd = current.Disp; current = null; } }
+        if (dd != null) { try { dd.BeginInvokeShutdown(DispatcherPriority.Normal); } catch { } }
+    }
+
+    void Run(int g) {
+        Session s = new Session { Gen = g, Disp = Dispatcher.CurrentDispatcher };
+        lock (gate) { if (!Running || g != gen) return; current = s; }
+        try {
+            s.Disp.UnhandledException += (o, e) => { e.Handled = true; Fail(s, e.Exception); };
+            Build(s);
+            DispatcherTimer timer = new DispatcherTimer(DispatcherPriority.Normal, s.Disp) { Interval = TimeSpan.FromMilliseconds(50) };
+            timer.Tick += (o, e) => { try { Tick(s); } catch (Exception x) { Fail(s, x); } };
+            timer.Start();
+            Dispatcher.Run();
+        } catch (Exception x) { Fail(s, x); }
+        finally {
+            try { if (s.Win != null) s.Win.Close(); } catch { }
+            lock (gate) { if (current == s) { current = null; Running = false; Visible = false; } }
+        }
+    }
+
+    void Build(Session s) {
+        TpvHud hud = new TpvHud();
+        hud.IsHitTestVisible = false;
+        hud.LayoutSent = layoutSent;
+        for (int i = 0; i < gauges.Length && i < 4; i++) if (gauges[i] != null) hud.Host(11 + i, (FrameworkElement)Activator.CreateInstance(gauges[i]));
+        hud.Moved += (o, e) => LayoutEvent(s, "moved");
+        hud.Resized += (o, e) => LayoutEvent(s, "resized");
+        hud.ShowChanged += (o, e) => LayoutEvent(s, "show");
+        hud.SelectedChanged += (o, e) => { Selected = hud.Selected; events.Enqueue("selected"); };
+        hud.Done += (o, e) => events.Enqueue("done");
+        hud.MenuAsked += (o, e) => events.Enqueue("menu");
+        Window w = new Window {
+            WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent, ShowInTaskbar = false,
+            Topmost = true, ShowActivated = false, ResizeMode = ResizeMode.NoResize, Focusable = false, IsHitTestVisible = false,
+            Title = "TPV Widget HUD", Left = -20000, Top = -20000, Width = 100, Height = 100
+        };
+        w.Content = hud;
+        w.Show();
+        s.Hwnd = new System.Windows.Interop.WindowInteropHelper(w).Handle;
+        // Drawn by the CPU: drawn by the graphics card, this full-screen see-through window waited behind the game's frames.
+        try { System.Windows.Interop.HwndSource.FromHwnd(s.Hwnd).CompositionTarget.RenderMode = System.Windows.Interop.RenderMode.SoftwareOnly; } catch { }
+        s.Hud = hud; s.Win = w;
+        BuildMenuButton(s);
+        s.Editing = wantEditing;
+        ApplyEditing(s);
+    }
+
+    // The HUD lets every click through to the game: its menu button (drawn by the HUD) is made clickable by this
+    // small, almost see-through window put over it. It never takes the focus, so the game stays in front.
+    static readonly Brush MenuBtnIdle = Frozen(Color.FromArgb(1, 0, 0, 0)), MenuBtnHot = Frozen(Color.FromArgb(60, 255, 255, 255)), MenuBtnEdge = Frozen(Color.FromArgb(255, 0xFF, 0xD5, 0x4A));
+    static Brush Frozen(Color c) { SolidColorBrush b = new SolidColorBrush(c); b.Freeze(); return b; }
+    void BuildMenuButton(Session s) {
+        s.MenuWin = BuildHotButton(s, "menu", () => events.Enqueue("menu"), out s.MenuHwnd);
+        // The reduce button (user): folds the HUD into a small pill at the top; its SHOW button unfolds it.
+        s.ShrinkWin = BuildHotButton(s, "reduce", () => { s.Hud.Collapsed = !s.Hud.Collapsed; s.Hud.Refresh(); }, out s.ShrinkHwnd);
+    }
+    Window BuildHotButton(Session s, string what, Action click, out IntPtr hwnd) {
+        System.Windows.Controls.Border bb = new System.Windows.Controls.Border {
+            Background = MenuBtnIdle, BorderBrush = Brushes.Transparent, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(5), Cursor = Cursors.Hand
+        };
+        bb.MouseEnter += (o, e) => { bb.Background = MenuBtnHot; bb.BorderBrush = MenuBtnEdge; };
+        bb.MouseLeave += (o, e) => { bb.Background = MenuBtnIdle; bb.BorderBrush = Brushes.Transparent; };
+        bb.MouseLeftButtonUp += (o, e) => { bb.Background = MenuBtnIdle; bb.BorderBrush = Brushes.Transparent; click(); };
+        Window mb = new Window {
+            WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent, ShowInTaskbar = false,
+            Topmost = true, ShowActivated = false, ResizeMode = ResizeMode.NoResize, Focusable = false, Owner = s.Win,
+            Title = "TPV Widget HUD " + what + " button", Left = -20000, Top = -20000, Width = 30, Height = 30, Content = bb
+        };
+        mb.Show();
+        hwnd = new System.Windows.Interop.WindowInteropHelper(mb).Handle;
+        SetWindowLongPtr(hwnd, -20, new IntPtr(GetWindowLongPtr(hwnd, -20).ToInt64() | 0x80 | 0x8000000));
+        mb.Hide();
+        return mb;
+    }
+    // Over the HUD's menu button, in screen pixels; hidden while editing (the HUD then takes the mouse) or with no button.
+    void PlaceMenuButton(Session s) {
+        PlaceHotButton(s, s.MenuWin, s.MenuHwnd, s.Hud.MenuHot);
+        PlaceHotButton(s, s.ShrinkWin, s.ShrinkHwnd, s.Hud.ShrinkHot);
+    }
+    void PlaceHotButton(Session s, Window win, IntPtr hwnd, Rect r) {
+        if (win == null) return;
+        PresentationSource ps = s.Win.IsVisible ? PresentationSource.FromVisual(s.Hud) : null;
+        if (!Visible || s.Editing || r.IsEmpty || s.Area == null || ps == null || ps.CompositionTarget == null) { if (win.IsVisible) win.Hide(); return; }
+        Matrix d = ps.CompositionTarget.TransformToDevice;
+        int[] a = { s.Area[0] + (int)Math.Round(r.X * d.M11), s.Area[1] + (int)Math.Round(r.Y * d.M22), Math.Max(8, (int)Math.Round(r.Width * d.M11)), Math.Max(8, (int)Math.Round(r.Height * d.M22)) };
+        if (!win.IsVisible) win.Show();
+        TpvHudNative.PlaceAt(hwnd, a);
+    }
+
+    void LayoutEvent(Session s, string name) {
+        TpvHud h = s.Hud;
+        TpvHudData l = new TpvHudData();
+        Array.Copy(h.Show, l.Show, TpvHud.Modules); Array.Copy(h.Size, l.Size, TpvHud.Modules);
+        Array.Copy(h.SizeW, l.SizeW, TpvHud.Modules); Array.Copy(h.SizeH, l.SizeH, TpvHud.Modules);
+        Array.Copy(h.OffX, l.OffX, TpvHud.Modules); Array.Copy(h.OffY, l.OffY, TpvHud.Modules);
+        Volatile.Write(ref layout, l);
+        layoutSent++;
+        h.LayoutSent = layoutSent;
+        events.Enqueue(name);
+    }
+
+    void Tick(Session s) {
+        Interlocked.Exchange(ref beat, DateTime.UtcNow.Ticks);
+        Ticks++;
+        if (wantEditing != s.Editing) { s.Editing = wantEditing; ApplyEditing(s); }
+        int sel = Interlocked.Exchange(ref wantSelected, int.MinValue);
+        if (sel != int.MinValue) { s.Hud.Selected = sel; s.Hud.Refresh(); }
+        Place(s);
+        TpvHudUpdate u = link.Take();
+        if (u != null) {
+            s.Hud.Apply(u);
+            if (s.Hud.ApplyError != null && s.Hud.ApplyError != s.ApplyError) { s.ApplyError = s.Hud.ApplyError; Report("apply error: " + s.ApplyError); }
+        }
+        PlaceMenuButton(s);
+    }
+
+    // While editing the HUD takes the mouse; otherwise every click goes through to the game.
+    void ApplyEditing(Session s) {
+        s.EditLeft = false;
+        s.Hud.Editing = s.Editing;
+        s.Hud.IsHitTestVisible = s.Editing;
+        s.Win.IsHitTestVisible = s.Editing;
+        ClickThrough(s.Hwnd, !s.Editing);
+        s.Hud.Refresh();
+    }
+    static void ClickThrough(IntPtr h, bool on) {
+        long style = GetWindowLongPtr(h, -20).ToInt64() | 0x80 | 0x80000 | 0x8000000;
+        if (on) style |= 0x20; else style &= ~0x20L;
+        SetWindowLongPtr(h, -20, new IntPtr(style));
+    }
+
+    // Over the game's drawing area, in its size and shape; shown while the game is the front window of its screen,
+    // even when another screen has the focus; hidden when the game is minimized or another program covers it.
+    void Place(Session s) {
+        IntPtr g = FindGame(s);
+        int[] area = g != IntPtr.Zero && !TpvHudNative.IsIconic(g) ? TpvHudNative.ClientArea(g) : null;
+        int front = (int)TpvHudNative.ForegroundProcess();
+        int[] pids = GamePids;
+        bool gameFront = Array.IndexOf(pids, front) >= 0;
+        // The widget's menu never takes the focus, so the game may stay in front while editing: editing ends when the
+        // game comes back to the front after another program was there.
+        if (s.Editing) {
+            if (gameFront) { if (s.EditLeft) { s.EditLeft = false; events.Enqueue("editend"); } }
+            else if (front != mine) s.EditLeft = true;
+        }
+        bool show = Wanted && area != null && area[2] >= 200 && area[3] >= 150 && (gameFront || front == mine || TpvHudNative.GameUncovered(g, pids, mine));
+        s.Area = area;
+        if (!show) { if (s.Win.IsVisible) s.Win.Hide(); Visible = false; return; }
+        if (!s.Win.IsVisible) s.Win.Show();
+        // In screen pixels, whatever the Windows zoom of the screen the game is on.
+        TpvHudNative.PlaceOver(s.Hwnd, area);
+        Visible = true;
+    }
+
+    // Always the game's main window: looked for again every 3 s, so the HUD follows it if the game changes window.
+    IntPtr FindGame(Session s) {
+        if (TestGame != IntPtr.Zero) {
+            uint pid; TpvHudNative.GetWindowThreadProcessId(TestGame, out pid);
+            if (GamePids.Length != 1 || GamePids[0] != (int)pid) GamePids = new[] { (int)pid };
+            return TestGame;
+        }
+        DateTime now = DateTime.UtcNow;
+        if ((now - s.GameAt).TotalSeconds < 3 && (s.Game == IntPtr.Zero || TpvHudNative.IsWindow(s.Game))) return s.Game;
+        s.GameAt = now;
+        List<int> ids = new List<int>();
+        foreach (System.Diagnostics.Process p in System.Diagnostics.Process.GetProcesses()) {
+            try {
+                string n = p.ProcessName;
+                if ((n.IndexOf("TPVirtual", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("TrainingPeaks", StringComparison.OrdinalIgnoreCase) >= 0) && n.IndexOf("Launcher", StringComparison.OrdinalIgnoreCase) < 0) ids.Add(p.Id);
+            } catch { } finally { p.Dispose(); }
+        }
+        int[] a = ids.ToArray();
+        GamePids = a;
+        s.Game = a.Length > 0 ? TpvHudNative.FindGameWindow(a) : IntPtr.Zero;
+        return s.Game;
+    }
+
+    void Report(string text) { if (errors.Count < 50) errors.Enqueue(DateTime.Now.ToString("s", CultureInfo.InvariantCulture) + " " + text); }
+    void Fail(Session s, Exception e) {
+        Errors++;
+        string at = e.StackTrace ?? "";
+        int nl = at.IndexOf('\n');
+        Report(e.GetType().Name + ": " + e.Message + " | " + (nl > 0 ? at.Substring(0, nl) : at).Trim());
+        DateTime now = DateTime.UtcNow;
+        recent.Enqueue(now);
+        while (recent.Count > 0 && (now - recent.Peek()).TotalSeconds > 10) recent.Dequeue();
+        if (recent.Count >= 10) {
+            recent.Clear();
+            Failed = true;
+            Report("too many errors: the HUD stops (turn it off and on again to retry)");
+            Dispatcher dd = null;
+            lock (gate) { if (current == s) { current = null; Running = false; Visible = false; dd = s.Disp; } }
+            try { if (s.Win != null) s.Win.Hide(); } catch { }
+            if (dd != null) dd.BeginInvokeShutdown(DispatcherPriority.Normal);
+        }
+    }
+}
+
 public sealed class TpvHud : FrameworkElement {
     public const double RefW = 1920, RefH = 1010;
     static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
@@ -382,6 +911,7 @@ public sealed class TpvHud : FrameworkElement {
     static readonly Typeface Semi = new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
     static readonly Typeface Black = new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Black, FontStretches.Normal);
     static Brush B(string c, byte a = 255) { Color col = (Color)ColorConverter.ConvertFromString(c); col.A = a; SolidColorBrush b = new SolidColorBrush(col); b.Freeze(); return b; }
+    static readonly Brush PanelSolid = B("#0B1A52");
     static readonly Brush Panel = B("#0B1A52", 205), PanelDark = B("#060E30", 215), Line = B("#3D4A6E", 200), Label = B("#9DBBFF"), Soft = B("#C5D3F5"), White = Brushes.White;
     static readonly Brush Mine = B("#2F5BD6", 235), Box = B("#16245E", 235), Gold = B("#FFD54A"), Faster = B("#EF8A52"), Slower = B("#7FB0FF"), Mate = B("#68DF31");
     static readonly string[] ZoneColors = { "#8A8F9A", "#2F6FD6", "#3DA62E", "#C8A400", "#D0620F", "#D42A20", "#9B55C4" };
@@ -402,15 +932,15 @@ public sealed class TpvHud : FrameworkElement {
     // 13 draft / brake dial, 14 wind dial, 15 W'bal phrase (FRESH LEGS...), 16 draft / brake bars. Each can be hidden, has its own size
     // (1 = as designed), width and height (SizeW / SizeH, 1 = as designed) and can be moved: OffX / OffY, in
     // reference pixels from its usual place.
-    public const int Modules = 17;
-    public bool[] Show = { true, true, true, true, true, true, true, true, true, true, true, false, false, false, false, true, true };
+    public const int Modules = 19;
+    public bool[] Show = { true, true, true, true, true, true, true, true, true, true, true, true, false, false, true, true, true, true, true };
     public double[] Size = Ones(), SizeW = Ones(), SizeH = Ones();
     static double[] Ones() { double[] a = new double[Modules]; for (int i = 0; i < Modules; i++) a[i] = 1; return a; }
     // The W'bal phrase and its colour.
     public string PhraseText;
     public Brush PhraseBrush;
     public double[] OffX = new double[Modules], OffY = new double[Modules];
-    public static readonly string[] Names = { "Stats + zone bars", "Gear / lap + tactics", "Top strip", "Power, HR, cadence", "W'bal", "Finish results", "Map + wind + slope", "Groups", "Nearest riders", "Road profile", "Coach alerts (BRAKES...)", "W'bal gauge", "Power dial", "Draft / brake dial", "Wind dial", "W'bal phrase", "Draft / brake bars" };
+    public static readonly string[] Names = { "Stats + zone bars", "Gear / lap + tactics", "Top panel", "Power, HR, cadence", "W'bal", "Finish results", "Map + wind + slope", "Groups", "Nearest riders", "Road profile", "Coach alerts (BRAKES...)", "W'bal gauge", "Power dial", "Draft / brake dial", "Wind dial", "W'bal phrase", "Draft / brake bars", "Best efforts (30 days)", "Next climb" };
     // The coach's message (BRAKES ARE ALLOWED...) and the reason under it; fast = orange, else red.
     public string AlertText, AlertSub;
     public bool AlertFast;
@@ -420,36 +950,37 @@ public sealed class TpvHud : FrameworkElement {
     public string[] StatLabels = { "TIME", "RIDE", "DIST", "SPEED", "CLIMB", "AVG", "TSS", "WORK" };
     public string[] StatValues = new string[8], StatUnits = new string[8];
     public string[] StripLabels = new string[16], StripValues = new string[16], StripUnits = new string[16];
-    // The strip: one place per value chosen (empty ones are left out), 111 px each, centered; the line under it at least 557 wide.
+    // The strip: one place per value chosen (empty ones are left out).
     int StripCount { get { int n = 0; for (int i = 0; i < StripLabels.Length; i++) if (!string.IsNullOrEmpty(StripLabels[i])) n++; return Math.Max(1, n); } }
-    // The strip fills the width left between the parts on the left (stats, gear box) and the game's own map (its left edge,
-    // in reference pixels from the right side of the game window); set by Layout in the strip's own design pixels.
-    public double StripRightRef = 1372;
-    double stripA = 683, stripB = 1240;
-    Rect StripRect() { return new Rect(stripA, 14, stripB - stripA, 56); }
-    Rect StripBarRect() { return new Rect(stripA, 74, stripB - stripA, 24); }
-    void FitStrip(double w, double s) {
-        double left = 14 * s;
-        if (Show[0]) left = Math.Max(left, Bounds[0].Right);
-        if (Show[1]) left = Math.Max(left, Bounds[1].Right);
-        left += 10 * s;
-        double right = w - (RefW - StripRightRef) * s;
-        Matrix inv = mat[2];
-        if (!inv.HasInverse) return;
-        inv.Invert();
-        double a = inv.Transform(new Point(left, 0)).X, b = inv.Transform(new Point(right, 0)).X;
-        if (b - a < 300) { a = 683; b = 1240; }
-        stripA = a; stripB = b;
-    }
-    // The line under the strip: who you watch (when it is not you) and your next event.
+    // The top panel (module 2) fills the game window from its left edge to the game's own minimap (its left edge,
+    // in reference pixels from the right side of the window), as tall as that minimap. Holds the game info line,
+    // the stats, power / HR / cadence, the gear box, the strip, the W'bal bar and the draft / brake bars.
+    public const double PanelRightRef = 1404, PanelH = 244;
+    double panelW = 1376;
+    // Who you watch (when it is not you) and your next event, at the right of the info line.
     public string StripWatch = "", StripEvent = "";
-    bool HasStripBar { get { return !string.IsNullOrEmpty(StripWatch) || !string.IsNullOrEmpty(StripEvent); } }
+    public string[] InfoLabels = new string[0], InfoValues = new string[0];
+    // Parts whose content now lives elsewhere: never drawn, nor offered while editing.
+    public bool[] Retired = new bool[Modules];
     public string Hr, HrSub, Power, PowerSub, Cadence, CadenceSub;
     public double PowerNow = double.NaN, Ftp = 250, HrNow = double.NaN, HrMax = 185, WbalPct = double.NaN;
     public string WbalText;
     public double WindFrom = double.NaN, WindKmh, SlopeNow = double.NaN;
+    public bool Waiting;
+    public string WaitText;
+    public bool BarWbal = true, BarDraft = true, BarBrake = true;
+    // Next climb (module 18): On = a climb within 20 km; In = riding it. Dist to its foot, Len / Gain what is left (whole climb before it),
+    // Avg / Max slope in %, Next = slope of the next 200 m (NaN off it), Slopes every Step m from its foot, Done = m of it ridden,
+    // Eta = seconds to the top at Watts (NaN = unknown).
+    public bool ClimbOn, ClimbIn;
+    public double ClimbDist, ClimbLen, ClimbAvg, ClimbGain, ClimbMax, ClimbNext = double.NaN, ClimbDone, ClimbStep = 50, ClimbEta = double.NaN, ClimbWatts;
+    public double[] ClimbSlopes = new double[0];
+    public string[] BestLabels = new string[5], BestDate = new string[5];
+    public double[] BestRef = new double[5], BestRide = new double[5], BestNow = new double[5];
+    public bool[] BestRecord = new bool[5];
+    public string BestNote;
 
-    sealed class GroupRow { public string Label, Sub, After, Trend; public int Size, Tone; public bool Mine; }
+    sealed class GroupRow { public string Label, Sub, After, Trend, Leader; public int Size, Tone; public bool Mine; }
     sealed class RiderRow { public string Bib, Name, Country, Speed, Gap, Team; public int Tone; public bool Me, Mate; }
     sealed class ResultRow { public string Pos, Name, Country, Time; public bool Me; }
     readonly List<GroupRow> groups = new List<GroupRow>();
@@ -459,7 +990,7 @@ public sealed class TpvHud : FrameworkElement {
 
     public void ClearGroups() { groups.Clear(); }
     // tone: 0 neutral, 1 good for you (green), 2 bad for you (orange).
-    public void AddGroup(string label, string sub, int size, bool mine, string after, string trend, int tone) { groups.Add(new GroupRow { Label = label, Sub = sub, Size = size, Mine = mine, After = after, Trend = trend, Tone = tone }); }
+    public void AddGroup(string label, string sub, int size, bool mine, string after, string trend, int tone, string leader = "") { groups.Add(new GroupRow { Label = label, Sub = sub, Size = size, Mine = mine, After = after, Trend = trend, Tone = tone, Leader = leader }); }
     public void ClearRiders() { riders.Clear(); }
     public void AddRider(string bib, string name, string country, string speed, string gap, string team, int tone, bool me, bool mate) {
         riders.Add(new RiderRow { Bib = bib, Name = name, Country = country, Speed = speed, Gap = gap, Team = team, Tone = tone, Me = me, Mate = mate });
@@ -537,7 +1068,7 @@ public sealed class TpvHud : FrameworkElement {
         RedrawMap();
     }
     void RedrawMap() {
-        bool show = !MapOff && Show[6] && ActualWidth >= 100 && ActualHeight >= 100;
+        bool show = !MapOff && Show[6] && !Shrunk && ActualWidth >= 100 && ActualHeight >= 100;
         bool rebuilt = false;
         if (show && (mapDirty || mapScene == null)) { mapScene = BuildMapScene(); mapDirty = false; rebuilt = true; }
         bool own = show && IsVisible && mapWin != null && !mapWin.Failed && !Editing && PresentationSource.FromVisual(this) != null;
@@ -769,12 +1300,15 @@ public sealed class TpvHud : FrameworkElement {
     public void SetProfile(double[] heights, double[] slopes, double past, double ahead) { profH = heights; profS = slopes; profPast = past; profAhead = ahead; }
     public void SetMarks(double[] meters, string[] names) { markM = meters ?? new double[0]; markName = names ?? new string[0]; }
 
+    // Folded by its reduce button (user): only a small pill at the top, until SHOW. Not while editing or waiting.
+    public bool Collapsed;
+    bool Shrunk { get { return Collapsed && !Editing && !Waiting; } }
     public void Refresh() {
         drawVersion++;
         mapDirty = true;
         for (int m = 0; m < Modules; m++) {
             if (hosted[m] == null) continue;
-            Visibility v = Show[m] ? Visibility.Visible : Visibility.Collapsed;
+            Visibility v = Show[m] && !(Waiting && !Editing) && !Shrunk ? Visibility.Visible : Visibility.Collapsed;
             if (hosted[m].Visibility != v) hosted[m].Visibility = v;
             hosted[m].Opacity = Live || Editing ? 1 : 0.55;
         }
@@ -783,8 +1317,78 @@ public sealed class TpvHud : FrameworkElement {
     }
     void Relayout() { InvalidateMeasure(); InvalidateArrange(); InvalidateVisual(); }
 
+    // ---- taking what the widget handed over (TpvHudLink.Take) ----
+    public string ApplyError;
+    public int Applied;
+    public long LayoutSent;
+    public void Apply(TpvHudUpdate u) {
+        if (u == null) return;
+        TpvHudData d = u.Data;
+        if (d != null) {
+            // Not while a part is being dragged on the game, nor before the widget has taken the last change made
+            // on the HUD: the HUD has the newest place.
+            if (!Dragging && d.LayoutSeq >= LayoutSent) {
+                Array.Copy(d.Show, Show, Math.Min(d.Show.Length, Modules)); Array.Copy(d.Size, Size, Math.Min(d.Size.Length, Modules));
+                Array.Copy(d.SizeW, SizeW, Math.Min(d.SizeW.Length, Modules)); Array.Copy(d.SizeH, SizeH, Math.Min(d.SizeH.Length, Modules));
+                Array.Copy(d.OffX, OffX, Math.Min(d.OffX.Length, Modules)); Array.Copy(d.OffY, OffY, Math.Min(d.OffY.Length, Modules));
+            }
+            Live = d.Live;
+            AlertText = d.AlertText; AlertSub = d.AlertSub; AlertFast = d.AlertFast;
+            PhraseText = d.PhraseText; if (d.PhraseBrush != null) PhraseBrush = d.PhraseBrush;
+            BoxLabel = d.BoxLabel; BoxValue = d.BoxValue; BoxNote = d.BoxNote;
+            StatLabels = d.StatLabels; StatValues = d.StatValues; StatUnits = d.StatUnits;
+            StripLabels = d.StripLabels; StripValues = d.StripValues; StripUnits = d.StripUnits;
+            StripWatch = d.StripWatch ?? ""; StripEvent = d.StripEvent ?? "";
+            InfoLabels = d.InfoLabels ?? new string[0]; InfoValues = d.InfoValues ?? new string[0];
+            Array.Copy(d.Retired, Retired, Math.Min(d.Retired.Length, Modules));
+            Hr = d.Hr; HrSub = d.HrSub; Power = d.Power; PowerSub = d.PowerSub; Cadence = d.Cadence; CadenceSub = d.CadenceSub;
+            PowerNow = d.PowerNow; Ftp = d.Ftp; HrNow = d.HrNow; HrMax = d.HrMax; WbalPct = d.WbalPct; WbalText = d.WbalText;
+            WindFrom = d.WindFrom; WindKmh = d.WindKmh; SlopeNow = d.SlopeNow;
+            Waiting = d.Waiting; WaitText = d.WaitText;
+            BarWbal = d.BarWbal; BarDraft = d.BarDraft; BarBrake = d.BarBrake;
+            BestLabels = d.BestLabels; BestDate = d.BestDate; BestRef = d.BestRef; BestRide = d.BestRide; BestNow = d.BestNow; BestRecord = d.BestRecord; BestNote = d.BestNote;
+            ClimbOn = d.ClimbOn; ClimbIn = d.ClimbIn; ClimbDist = d.ClimbDist; ClimbLen = d.ClimbLen; ClimbAvg = d.ClimbAvg; ClimbGain = d.ClimbGain; ClimbMax = d.ClimbMax;
+            ClimbNext = d.ClimbNext; ClimbDone = d.ClimbDone; ClimbStep = d.ClimbStep; ClimbEta = d.ClimbEta; ClimbWatts = d.ClimbWatts; ClimbSlopes = d.ClimbSlopes ?? new double[0];
+            groups.Clear();
+            foreach (TpvHudData.Group g in d.Groups) groups.Add(new GroupRow { Label = g.Label, Sub = g.Sub, Size = g.Size, Mine = g.Mine, After = g.After, Trend = g.Trend, Tone = g.Tone, Leader = g.Leader });
+            GroupsTop = d.GroupsTop;
+            results.Clear();
+            foreach (TpvHudData.Result r in d.Results) results.Add(new ResultRow { Pos = r.Pos, Name = r.Name, Country = r.Country, Time = r.Time, Me = r.Me });
+            ResultsFooter = d.ResultsFooter;
+            SetProfile(d.ProfH, d.ProfS, d.ProfPast, d.ProfAhead); SetMarks(d.MarkM, d.MarkName); ProfileText = d.ProfileText;
+        }
+        foreach (TpvHudLink.DialCall c in u.Calls) {
+            if (c.Module < 0 || c.Module >= Modules || hosted[c.Module] == null) continue;
+            try { CallOn(hosted[c.Module], c.Method, c.Args); }
+            catch (Exception e) { ApplyError = c.Method + " on " + c.Module + ": " + (e.InnerException ?? e).Message; }
+        }
+        if (d != null) { Refresh(); Applied++; }
+        if (u.HasBar) SetDraftBrake(u.BarDraft, u.BarBrake, u.BarEstimated);
+    }
+    static readonly Dictionary<string, MethodInfo> dialMethods = new Dictionary<string, MethodInfo>();
+    static void CallOn(object target, string name, object[] args) {
+        Type t = target.GetType();
+        string key = t.FullName + "." + name + "/" + args.Length;
+        MethodInfo mi;
+        if (!dialMethods.TryGetValue(key, out mi)) {
+            foreach (MethodInfo m in t.GetMethods(BindingFlags.Public | BindingFlags.Instance)) if (m.Name == name && m.GetParameters().Length == args.Length) { mi = m; break; }
+            dialMethods[key] = mi;
+        }
+        if (mi == null) throw new MissingMethodException(key);
+        ParameterInfo[] ps = mi.GetParameters();
+        object[] a = new object[args.Length];
+        for (int i = 0; i < a.Length; i++) {
+            Type pt = ps[i].ParameterType;
+            object v = args[i];
+            if (v == null) a[i] = pt.IsValueType ? Activator.CreateInstance(pt) : null;
+            else if (pt.IsInstanceOfType(v)) a[i] = v;
+            else a[i] = Convert.ChangeType(v, pt, Inv);
+        }
+        mi.Invoke(target, a);
+    }
+
     // ---- gauges of the widget, shown as HUD modules 11 to 14 ----
-    static readonly double[] HostW = { 320, 240, 240, 240 };
+    static readonly double[] HostW = { 320, 240, 240, 236 }, HostH = { 168, 168, 168, 88 };
     readonly FrameworkElement[] hosted = new FrameworkElement[Modules];
     readonly System.Windows.Size[] hostedSize = new System.Windows.Size[Modules];
     readonly List<Visual> kids = new List<Visual>();
@@ -802,7 +1406,8 @@ public sealed class TpvHud : FrameworkElement {
     public void Host(int m, FrameworkElement e) {
         if (m < 11 || m >= Modules || e == null || hosted[m] != null) return;
         hosted[m] = e;
-        hostedSize[m] = new System.Windows.Size(HostW[m - 11], 168);
+        hostedSize[m] = new System.Windows.Size(HostW[m - 11], HostH[m - 11]);
+        if (m == 14) { FieldInfo f = e.GetType().GetField("NoTitle"); if (f != null) f.SetValue(e, true); }
         e.Visibility = Show[m] ? Visibility.Visible : Visibility.Collapsed;
         kids.Insert(kids.Count - 1, e);
         AddVisualChild(e);
@@ -827,7 +1432,7 @@ public sealed class TpvHud : FrameworkElement {
     // ---- moving the modules with the mouse (only while Editing; the HUD is click-through otherwise) ----
     // Drag inside = move; drag the right edge = width, the bottom edge = height, the corner = both.
     public bool Editing;
-    public event EventHandler Moved, Resized, ShowChanged, SelectedChanged, Done, RiderClicked;
+    public event EventHandler Moved, Resized, ShowChanged, SelectedChanged, Done, MenuAsked, RiderClicked;
     // Nearest riders: the line clicked and the watched rider's line.
     public int ClickedRow = -1, MeRow = -1;
     int hoverRow = -1;
@@ -853,11 +1458,17 @@ public sealed class TpvHud : FrameworkElement {
     // The part the menu edits: the last one clicked on the game.
     public int Selected = -1;
     int drag = -1, hover = -1, ghostHover = -1, dragMode;
-    Rect doneRect = Rect.Empty;
+    Rect doneRect = Rect.Empty, menuRect = Rect.Empty;
+    // The menu button: in the panel's design space (infoMenu), on the waiting pill (waitMenu); MenuHot = where it is now.
+    Rect infoMenu = Rect.Empty, waitMenu = Rect.Empty;
+    public Rect MenuHot { get; private set; }
+    // The reduce button in the panel (infoShrink), or SHOW on the folded pill; ShrinkHot = where it is now.
+    Rect infoShrink = Rect.Empty, shrunkShow = Rect.Empty, shrunkMenu = Rect.Empty;
+    public Rect ShrinkHot { get; private set; }
     void Select(int m) { if (Selected != m) { Selected = m; Fire(SelectedChanged); } }
     // A hidden part under the mouse (shown as a dashed frame while editing).
     int GhostAt(Point p) {
-        for (int m = Modules - 1; m >= 0; m--) { if (Show[m]) continue; Rect r = Bounds[m]; if (r.Width >= 4 && r.Height >= 4 && r.Contains(p)) return m; }
+        for (int m = Modules - 1; m >= 0; m--) { if (Show[m] || Retired[m]) continue; Rect r = Bounds[m]; if (r.Width >= 4 && r.Height >= 4 && r.Contains(p)) return m; }
         return -1;
     }
     void SetShown(int m, bool on) { Show[m] = on; Select(m); Refresh(); Fire(ShowChanged); }
@@ -876,7 +1487,7 @@ public sealed class TpvHud : FrameworkElement {
     Rect dragBounds;
     void Fire(EventHandler h) { if (h != null) h(this, EventArgs.Empty); }
     int ModuleAt(Point p) {
-        for (int m = Modules - 1; m >= 0; m--) { if (!Show[m]) continue; Rect r = Bounds[m]; r.Inflate(6, 6); if (r.Contains(p)) return m; }
+        for (int m = Modules - 1; m >= 0; m--) { if (!Show[m] || (gaugesIn && (m == 11 || m == 17)) || (m == 18 && ClimbInBanner)) continue; Rect r = Bounds[m]; r.Inflate(6, 6); if (r.Contains(p)) return m; }
         return -1;
     }
     static int EdgeAt(Rect r, Point p) {
@@ -895,6 +1506,7 @@ public sealed class TpvHud : FrameworkElement {
         e.Handled = true;
         Point p = e.GetPosition(this);
         if (doneRect.Contains(p)) { Fire(Done); return; }
+        if (menuRect.Contains(p)) { Fire(MenuAsked); return; }
         int m = ModuleAt(p);
         if (m < 0) { int g = GhostAt(p); if (g >= 0) SetShown(g, true); return; }
         Select(m);
@@ -905,7 +1517,7 @@ public sealed class TpvHud : FrameworkElement {
             Fire(Moved);
             return;
         }
-        drag = m; dragMode = EdgeAt(Bounds[m], p); dragFrom = p; dragBounds = Bounds[m];
+        drag = m; dragMode = m == 2 ? 0 : EdgeAt(Bounds[m], p); dragFrom = p; dragBounds = Bounds[m];
         dragX = OffX[m]; dragY = OffY[m]; dragW = SizeW[m]; dragH = SizeH[m];
         CaptureMouse();
         InvalidateVisual();
@@ -916,7 +1528,7 @@ public sealed class TpvHud : FrameworkElement {
         if (drag < 0) {
             int m = ModuleAt(p);
             int g = m < 0 && !doneRect.Contains(p) ? GhostAt(p) : -1;
-            Cursor = doneRect.Contains(p) || g >= 0 ? Cursors.Hand : m < 0 ? null : CursorFor(EdgeAt(Bounds[m], p));
+            Cursor = doneRect.Contains(p) || menuRect.Contains(p) || g >= 0 ? Cursors.Hand : m < 0 ? null : CursorFor(m == 2 ? 0 : EdgeAt(Bounds[m], p));
             if (m != hover || g != ghostHover) { hover = m; ghostHover = g; InvalidateVisual(); }
             return;
         }
@@ -947,12 +1559,14 @@ public sealed class TpvHud : FrameworkElement {
         base.OnLostMouseCapture(e);
         if (drag >= 0) { drag = -1; InvalidateVisual(); }
     }
-    // Mouse wheel over a module: its size, 50 to 200 %.
+    // The mouse wheel no longer changes a size (user's choice): sizes are set in the widget's HUD menu.
+    public bool WheelSizes;
     protected override void OnPreviewMouseWheel(MouseWheelEventArgs e) {
+        if (!WheelSizes) return;
         if (!Editing) return;
         e.Handled = true;
         int m = ModuleAt(e.GetPosition(this));
-        if (m < 0) return;
+        if (m < 0 || m == 2) return;
         Select(m);
         Size[m] = Math.Round(Math.Max(0.5, Math.Min(2.0, Size[m] + (e.Delta > 0 ? 0.05 : -0.05))), 2);
         Relayout();
@@ -1132,7 +1746,7 @@ public sealed class TpvHud : FrameworkElement {
 
     // ---- layout: where each module goes, in window pixels ----
     // Anchor groups: 0 left edge, 1 middle, 2 right edge, 3 bottom middle.
-    static readonly int[] Group = { 0, 0, 1, 1, 1, 0, 2, 2, 2, 3, 1, 0, 0, 0, 0, 0, 1 };
+    static readonly int[] Group = { 0, 0, 1, 1, 1, 0, 2, 2, 2, 3, 1, 0, 0, 0, 2, 0, 1, 0, 4 };
     readonly Matrix[] mat = new Matrix[Modules];
     public readonly Rect[] Bounds = new Rect[Modules];
 
@@ -1143,7 +1757,7 @@ public sealed class TpvHud : FrameworkElement {
         switch (m) {
             case 0: return new Rect(14, 14, 356, 238);
             case 1: return new Rect(380, 14, 124, string.IsNullOrEmpty(BoxNote) ? 90 : 120);
-            case 2: { Rect a = StripRect(); if (HasStripBar) a.Union(StripBarRect()); return a; }
+            case 2: return new Rect(14, 14, panelW, PanelH);
             case 3: return new Rect(745, 74, 430, 104);
             case 4: return new Rect(745, 184, 430, 30);
             case 5: return new Rect(14, 312, 280, 26 + 23 * Math.Max(1, results.Count) + (string.IsNullOrEmpty(ResultsFooter) ? 4 : 24));
@@ -1158,7 +1772,10 @@ public sealed class TpvHud : FrameworkElement {
             case 10: return new Rect(960 - 400 * WX(10), 236, 800 * WX(10), 118);
             case 15: return new Rect(-200 * WX(15), 0, 400 * WX(15), 46);
             case 16: return new Rect(745, 220, 430, 30);
-            default: return new Rect(0, 0, HostW[m - 11] * WX(m), 168 * HY(m));
+            case 18: return new Rect(14, 868, 300, 128);
+            case 17: return gaugesIn ? new Rect(14, 410, BestInW, GaugesInH) : new Rect(14, 410, 320 * WX(17), BestH * HY(17));
+            case 11: if (gaugesIn) return new Rect(0, 0, GaugeInW, GaugesInH); goto default;
+            default: return new Rect(0, 0, HostW[m - 11] * WX(m), HostH[m - 11] * HY(m));
         }
     }
 
@@ -1167,7 +1784,8 @@ public sealed class TpvHud : FrameworkElement {
         double kx = K(m) * SX(m), ky = K(m) * SY(m);
         Matrix mm = new Matrix(kx, 0, 0, ky, nx + OffX[m] - ax * kx, ny + OffY[m] - ay * ky);
         if (g < 0) g = Group[m];
-        mm.Append(new Matrix(s, 0, 0, s, g == 0 ? 0 : g == 2 ? w - RefW * s : w / 2 - RefW / 2 * s, g == 3 ? h - RefH * s : 0));
+        // Groups: 0 left, 1 middle, 2 right, 3 bottom middle, 4 bottom left.
+        mm.Append(new Matrix(s, 0, 0, s, g == 0 || g == 4 ? 0 : g == 2 ? w - RefW * s : w / 2 - RefW / 2 * s, g == 3 || g == 4 ? h - RefH * s : 0));
         mat[m] = mm;
         Rect r = DesignRect(m);
         r.Transform(mm);
@@ -1177,37 +1795,52 @@ public sealed class TpvHud : FrameworkElement {
     void Layout(double w, double h) {
         double s = ScaleFor(w, h);
         // Left side: stats, the gear / tactics box beside them, results under them; the gauges lower down.
-        double statsW = Show[0] ? 356 * K(0) * SX(0) + 10 : 0, statsH = Show[0] ? 238 * K(0) * SY(0) + 60 : 0;
+        double statsW = Show[0] ? 356 * K(0) * SX(0) + 10 : 0, statsH = Show[2] ? PanelH + 10 : Show[0] ? 238 * K(0) * SY(0) + 60 : 0;
         Put(0, 14, 14, 14, 14, w, h, s);
         Put(1, 380, 14, 14 + statsW, 14, w, h, s);
         Put(5, 14, 312, 14, 14 + statsH, w, h, s);
         Put(11, 0, 0, 14, 600, w, h, s);
         Put(12, 0, 0, 344, 600, w, h, s);
         Put(13, 0, 0, 14, 830, w, h, s);
-        Put(14, 0, 0, 594, 600, w, h, s);
-        // Middle: strip, then power / HR / cadence, then W'bal, stacked; the coach's alerts below them.
-        double y = 14;
-        Put(2, 961.5, 14, 961.5, y, w, h, s); FitStrip(w, s);
-        Put(2, 961.5, 14, 961.5, y, w, h, s); if (Show[2]) y += (HasStripBar ? 84 : 56) * K(2) * SY(2) + 4;
-        Put(3, 960, 74, 960, y, w, h, s); if (Show[3]) y += 104 * K(3) * SY(3) + 6;
-        Put(4, 960, 184, 960, y, w, h, s);
-        double wbalBottom = y + 30 * K(4) * SY(4);
-        double barTop = Show[4] ? wbalBottom + 4 : y, barH = Show[16] ? 30 * K(16) * SY(16) + 4 : 0;
-        Put(16, 960, 220, 960, barTop, w, h, s);
-        Put(10, 960, 295, 960, 295 + barH, w, h, s);
-        // The W'bal phrase: under the W'bal gauge when it is shown (it follows it), else under the W'bal bar (and the draft bars).
-        if (Show[11]) Put(15, 0, 0, 14 + OffX[11] + HostW[0] * WX(11) * K(11) / 2, 600 + OffY[11] + 168 * HY(11) * K(11) + 4, w, h, s, 0);
-        else if (Show[16]) Put(15, 0, 0, 960 + OffX[16], barTop + OffY[16] + barH + 2, w, h, s, 1);
-        else Put(15, 0, 0, 960 + OffX[4], wbalBottom + OffY[4] + 6, w, h, s, 1);
+        Put(14, HostW[3] * WX(14), 0, 1901, 18, w, h, s);
+        Put(17, 14, 410, 14, 410, w, h, s);
+        // Bottom left: the next climb.
+        Put(18, 14, 996, 14, 996, w, h, s);
+        // Top: the panel, from the left edge to the game's map; it moves (offset) but its size follows the window.
+        panelW = Math.Max(600, (w - (RefW - PanelRightRef) * s) / s - 14);
+        Matrix pm = new Matrix(1, 0, 0, 1, OffX[2], OffY[2]);
+        pm.Append(new Matrix(s, 0, 0, s, 0, 0));
+        mat[2] = pm;
+        Rect pr = DesignRect(2); pr.Transform(pm); Bounds[2] = pr;
+        bool inNow = Show[2] && (Show[11] || Show[17]) && panelW >= 1100;
+        if (inNow != gaugesIn) { gaugesIn = inNow; drawVersion++; }
+        // Under it, in the middle: the W'bal phrase (unless under its gauge), then the coach's alerts.
+        double y = Show[2] ? 14 + PanelH + 8 + OffY[2] : 14;
+        Put(3, 960, 74, 960, y, w, h, s); Put(4, 960, 184, 960, y, w, h, s); Put(16, 960, 220, 960, y, w, h, s);
+        if (Show[11] && !gaugesIn) Put(15, 0, 0, 14 + OffX[11] + HostW[0] * WX(11) * K(11) / 2, 600 + OffY[11] + 168 * HY(11) * K(11) + 4, w, h, s, 0);
+        else { Put(15, 0, 0, 960, y, w, h, s, 1); if (Show[15]) y += 46 * K(15) + 4; }
+        Put(10, 960, 236, 960, y, w, h, s);
         // Right side: map, then the nearest riders on the edge and the groups beside them.
-        double below = Show[6] ? 14 + (246 * HY(6) + (HasMapBar ? 36 : 0)) * K(6) : 14;
+        double below = Show[6] ? 14 + (246 * HY(6) + (HasMapBar ? 36 : 0)) * K(6) : 14 + PanelH - 60;
         Put(6, 1905, 14, 1905, 14, w, h, s);
-        double ridersLeft = Show[8] ? 1905 - 278 * K(8) * SX(8) : 1905;
+        double ridersLeft = Show[8] || Retired[8] ? 1905 - 278 * K(8) * SX(8) : 1905;
         Put(8, 1905, 368, 1905, below + 108, w, h, s);
         Put(7, 1618, 372, ridersLeft - 9, below + 112, w, h, s);
         // Bottom: the road profile.
         Put(9, 960, 1010, 960, 1010, w, h, s);
-        for (int m = 11; m < 15; m++) hostedSize[m] = new System.Windows.Size(HostW[m - 11] * WX(m), 168 * HY(m));
+        for (int m = 11; m < 15; m++) hostedSize[m] = new System.Windows.Size(HostW[m - 11] * WX(m), HostH[m - 11] * HY(m));
+        if (gaugesIn) {
+            // Best efforts first, then the W'bal gauge (user's order).
+            double gx = 14 + Gap;
+            Matrix bm = new Matrix(1, 0, 0, 1, gx - 14, GaugesInTop - 410); bm.Append(pm); mat[17] = bm;
+            Rect br = DesignRect(17); br.Transform(bm); Bounds[17] = br;
+            if (Show[17]) gx += BestInW + Gap;
+            if (Show[11]) {
+                hostedSize[11] = new System.Windows.Size(GaugeInW, GaugesInH);
+                Matrix gm = new Matrix(1, 0, 0, 1, gx, GaugesInTop); gm.Append(pm); mat[11] = gm;
+                Rect gr = new Rect(0, 0, GaugeInW, GaugesInH); gr.Transform(gm); Bounds[11] = gr;
+            }
+        }
     }
 
     static readonly Brush GhostHot = B("#FFFFFF", 40);
@@ -1230,7 +1863,7 @@ public sealed class TpvHud : FrameworkElement {
             switch (m) {
                 case 0: DrawStats(dc); DrawBars(dc); break;
                 case 1: DrawBox(dc); break;
-                case 2: DrawStrip(dc); break;
+                case 2: DrawPanel(dc); break;
                 case 3: DrawMain(dc); break;
                 case 4: DrawWbal(dc); break;
                 case 5: DrawResults(dc); break;
@@ -1239,6 +1872,8 @@ public sealed class TpvHud : FrameworkElement {
                 case 9: DrawProfile(dc); break;
                 case 10: DrawAlert(dc); break;
                 case 15: DrawPhrase(dc); break;
+                case 17: DrawBests(dc); break;
+                case 18: DrawClimb(dc); break;
                 default: PanelRect(dc, DesignRect(m), PanelDark); break;
             }
         }
@@ -1250,6 +1885,24 @@ public sealed class TpvHud : FrameworkElement {
     protected override void OnRender(DrawingContext dc) {
         double w = ActualWidth, h = ActualHeight;
         if (w < 100 || h < 100) { using (DrawingContext e = editLayer.RenderOpen()) { } return; }
+        if (Waiting && !Editing) {
+            Layout(w, h);
+            DrawWait(dc, w, h);
+            MenuHot = waitMenu; ShrinkHot = Rect.Empty;
+            using (DrawingContext e = editLayer.RenderOpen()) { }
+            doneRect = Rect.Empty; menuRect = Rect.Empty;
+            RedrawDraftBar();
+            return;
+        }
+        if (Shrunk) {
+            Layout(w, h);
+            DrawShrunk(dc, w, h);
+            MenuHot = shrunkMenu; ShrinkHot = shrunkShow;
+            using (DrawingContext e = editLayer.RenderOpen()) { }
+            doneRect = Rect.Empty; menuRect = Rect.Empty;
+            RedrawMap(); RedrawDraftBar();
+            return;
+        }
         Layout(w, h);
         if (Editing) dc.DrawRectangle(EditShade, null, new Rect(0, 0, w, h));
         dc.PushOpacity(Live || Editing ? 1 : 0.55);
@@ -1266,46 +1919,115 @@ public sealed class TpvHud : FrameworkElement {
             dc.Pop();
         }
         dc.Pop();
+        if (Show[2] && !infoMenu.IsEmpty) { Rect mr = infoMenu; mr.Transform(mat[2]); MenuHot = mr; } else MenuHot = Rect.Empty;
+        if (Show[2] && !infoShrink.IsEmpty) { Rect sr = infoShrink; sr.Transform(mat[2]); ShrinkHot = sr; } else ShrinkHot = Rect.Empty;
         RedrawMap();
         RedrawDraftBar();
         DrawEditLayer(w, h);
     }
+    static readonly Pen MenuIconPen = FrozenPen(White, 2.4, false);
+    // Three bars in a small blue button.
+    static void MenuIcon(DrawingContext dc, Rect r) {
+        dc.DrawRoundedRectangle(Mine, null, r, 5, 5);
+        double x0 = r.X + r.Width * 0.27, x1 = r.Right - r.Width * 0.27, cy = r.Y + r.Height / 2, g = r.Height * 0.2;
+        for (int i = -1; i <= 1; i++) dc.DrawLine(MenuIconPen, new Point(x0, cy + i * g), new Point(x1, cy + i * g));
+    }
+
+    // A chevron in a small blue button: up = reduce the HUD, down = show it again.
+    static void ChevronIcon(DrawingContext dc, Rect r, bool down) {
+        dc.DrawRoundedRectangle(Mine, null, r, 5, 5);
+        double cx = r.X + r.Width / 2, cy = r.Y + r.Height / 2, dx = r.Width * 0.22, dy = r.Height * 0.12 * (down ? 1 : -1);
+        dc.DrawLine(MenuIconPen, new Point(cx - dx, cy - dy), new Point(cx, cy + dy));
+        dc.DrawLine(MenuIconPen, new Point(cx, cy + dy), new Point(cx + dx, cy - dy));
+    }
+    // The folded HUD: a small pill where the panel's buttons were (the menu button stays in place), SHOW just left of it.
+    void DrawShrunk(DrawingContext dc, double w, double h) {
+        double s = ScaleFor(w, h);
+        FormattedText a = Ft("TPV HUD", 14, Soft, Bold), k = Ft("SHOW", 12, White, Bold);
+        double gap = 14, sw = 26 + 4 + k.WidthIncludingTrailingWhitespace + 10;
+        Rect r = new Rect(0, 0, 12 + a.WidthIncludingTrailingWhitespace + gap + sw + 6 + 26 + 4, 34);
+        Rect anchor = Rect.Empty;
+        if (Show[2] && !infoMenu.IsEmpty) { anchor = infoMenu; anchor.Transform(mat[2]); }
+        Matrix t = anchor.IsEmpty ? new Matrix(s, 0, 0, s, w / 2 - r.Width / 2 * s, 8 * s)
+            : new Matrix(s, 0, 0, s, anchor.Right + 4 * s - r.Width * s, anchor.Y - 4 * s);
+        dc.PushTransform(new MatrixTransform(t));
+        dc.PushOpacity(0.9);
+        PanelRect(dc, r, PanelDark);
+        double x = 12;
+        dc.DrawText(a, new Point(x, 8)); x += a.WidthIncludingTrailingWhitespace + gap;
+        Rect kb = new Rect(x, 4, sw, 26);
+        dc.DrawRoundedRectangle(Mine, null, kb, 5, 5);
+        ChevronIcon(dc, new Rect(kb.X, kb.Y, 26, 26), true);
+        dc.DrawText(k, new Point(kb.X + 28, 10));
+        Rect mb = new Rect(kb.Right + 6, 4, 26, 26);
+        MenuIcon(dc, mb);
+        dc.Pop(); dc.Pop();
+        shrunkShow = kb; shrunkShow.Transform(t);
+        shrunkMenu = mb; shrunkMenu.Transform(t);
+    }
+
+    // The short message shown instead of the HUD while not riding: top middle, with the next event if any.
+    void DrawWait(DrawingContext dc, double w, double h) {
+        double s = ScaleFor(w, h);
+        dc.PushTransform(new MatrixTransform(s, 0, 0, s, w / 2 - RefW / 2 * s, 0));
+        FormattedText a = Ft(string.IsNullOrEmpty(WaitText) ? "TPV HUD" : WaitText, 16, White, Bold);
+        FormattedText e = string.IsNullOrEmpty(StripEvent) ? null : Ft(StripEvent, 16, Gold, Bold);
+        FormattedText k = Ft("MENU", 12, White, Bold);
+        double gap = 22, bw = 26 + 6 + k.WidthIncludingTrailingWhitespace + 10, tw = a.WidthIncludingTrailingWhitespace + (e == null ? 0 : gap + e.WidthIncludingTrailingWhitespace) + gap + bw;
+        Rect r = new Rect(960 - tw / 2 - 16, 14, tw + 32, 36);
+        dc.PushOpacity(0.9);
+        PanelRect(dc, r, PanelDark);
+        double x = r.X + 16;
+        dc.DrawText(a, new Point(x, r.Y + 7)); x += a.WidthIncludingTrailingWhitespace + gap;
+        if (e != null) { dc.DrawText(e, new Point(x, r.Y + 7)); x += e.WidthIncludingTrailingWhitespace + gap; }
+        Rect kb = new Rect(x - 4, r.Y + 5, bw, 26);
+        dc.DrawRoundedRectangle(Mine, null, kb, 5, 5);
+        MenuIcon(dc, new Rect(kb.X, kb.Y, 26, 26));
+        dc.DrawText(k, new Point(kb.X + 32, r.Y + 11));
+        dc.Pop(); dc.Pop();
+        waitMenu = new Rect(w / 2 - RefW / 2 * s + kb.X * s, kb.Y * s, kb.Width * s, kb.Height * s);
+    }
 
     void DrawEditLayer(double w, double h) {
         using (DrawingContext dc = editLayer.RenderOpen()) {
-            if (!Editing) { doneRect = Rect.Empty; return; }
+            if (!Editing) { doneRect = Rect.Empty; menuRect = Rect.Empty; return; }
             // Hidden parts: a dashed frame where they would be; click (or right-click) to bring one back.
             for (int m = 0; m < Modules; m++) {
-                if (Show[m]) continue;
+                if (Show[m] || Retired[m]) continue;
                 Rect r = Bounds[m];
                 if (r.Width < 4 || r.Height < 4) continue;
                 dc.DrawRectangle(m == ghostHover ? GhostHot : null, GhostPen, r);
                 dc.DrawText(Ft(Names[m] + "  (hidden: click to show)", 12, Soft, Semi), new Point(r.X + 5, r.Y + 4));
             }
             for (int m = 0; m < Modules; m++) {
-                if (!Show[m]) continue;
+                if (!Show[m] || (m == 18 && ClimbInBanner)) continue;
                 Rect r = Bounds[m];
                 bool hot = m == drag || (drag < 0 && m == hover);
                 dc.DrawRectangle(hot ? EditHot : EditFill, hot || m == Selected ? HotPen : EditPen, r);
-                // Handles: right edge = width, bottom edge = height, corner = both.
-                dc.DrawRoundedRectangle(Gold, null, new Rect(r.Right - 4, r.Top + r.Height / 2 - 20, 8, 40), 3, 3);
-                dc.DrawRoundedRectangle(Gold, null, new Rect(r.Left + r.Width / 2 - 20, r.Bottom - 4, 40, 8), 3, 3);
-                dc.DrawRectangle(Gold, null, new Rect(r.Right - 7, r.Bottom - 7, 14, 14));
+                // Handles: right edge = width, bottom edge = height, corner = both (not on the panel: its size follows the game's map).
+                if (m != 2) {
+                    dc.DrawRoundedRectangle(Gold, null, new Rect(r.Right - 4, r.Top + r.Height / 2 - 20, 8, 40), 3, 3);
+                    dc.DrawRoundedRectangle(Gold, null, new Rect(r.Left + r.Width / 2 - 20, r.Bottom - 4, 40, 8), 3, 3);
+                    dc.DrawRectangle(Gold, null, new Rect(r.Right - 7, r.Bottom - 7, 14, 14));
+                }
                 string shape = Math.Abs(SizeW[m] - 1) > 0.005 || Math.Abs(SizeH[m] - 1) > 0.005 ? "   W " + Math.Round(100 * SizeW[m]).ToString(Inv) + " %  H " + Math.Round(100 * SizeH[m]).ToString(Inv) + " %" : "";
                 FormattedText f = Ft(Names[m] + "   " + Math.Round(100 * Size[m]).ToString(Inv) + " %" + shape, 13, hot ? DarkText : White, Bold);
                 Rect lab = new Rect(r.X + 3, r.Y + 3, f.WidthIncludingTrailingWhitespace + 10, 20);
                 dc.DrawRoundedRectangle(hot ? Gold : Mine, null, lab, 4, 4);
                 dc.DrawText(f, new Point(lab.X + 5, lab.Y + 1));
             }
-            FormattedText ht = Ft("EDITING THE HUD:   drag = move   |   yellow edges = width / height   |   wheel = size   |   right-click = hide / show   |   double-click = as it was", 15, White, Bold);
-            FormattedText dt = Ft("DONE", 16, DarkText, Bold);
-            double bw = ht.WidthIncludingTrailingWhitespace + dt.Width + 64;
+            FormattedText ht = Ft("EDITING THE HUD:   drag = move   |   yellow edges = width / height   |   right-click = hide / show   |   double-click = as it was", 15, White, Bold);
+            FormattedText dt = Ft("DONE", 16, DarkText, Bold), mt = Ft("MENU", 16, White, Bold);
+            double bw = ht.WidthIncludingTrailingWhitespace + dt.Width + mt.Width + 104;
             Rect hb = new Rect(w / 2 - bw / 2, h * 0.55, bw, 38);
             dc.DrawRoundedRectangle(PanelDark, HelpPen, hb, 8, 8);
             dc.DrawText(ht, new Point(hb.X + 12, hb.Y + 9));
             doneRect = new Rect(hb.Right - dt.Width - 34, hb.Y + 5, dt.Width + 28, 28);
             dc.DrawRoundedRectangle(Gold, null, doneRect, 6, 6);
             dc.DrawText(dt, new Point(doneRect.X + 14, doneRect.Y + 4));
+            menuRect = new Rect(doneRect.X - mt.Width - 38, hb.Y + 5, mt.Width + 28, 28);
+            dc.DrawRoundedRectangle(Mine, null, menuRect, 6, 6);
+            dc.DrawText(mt, new Point(menuRect.X + 14, menuRect.Y + 4));
         }
     }
 
@@ -1359,8 +2081,8 @@ public sealed class TpvHud : FrameworkElement {
         Text(dc, string.IsNullOrEmpty(BoxValue) ? "--" : BoxValue, l.X + l.Width / 2, l.Y + 26, 40, White, Bold, 1, 112);
         if (!string.IsNullOrEmpty(BoxNote)) {
             Rect n = new Rect(l.X + 6, l.Y + 84, l.Width - 12, 30);
-            dc.DrawRoundedRectangle(Gold, null, n, 6, 6);
-            Text(dc, BoxNote, n.X + n.Width / 2, n.Y + 3, 18, B("#06103A"), Black, 1, n.Width - 8);
+            dc.DrawRoundedRectangle(Mine, null, n, 6, 6);
+            Text(dc, BoxNote, n.X + n.Width / 2, n.Y + 3, 18, White, Black, 1, n.Width - 8);
         }
     }
 
@@ -1411,33 +2133,204 @@ public sealed class TpvHud : FrameworkElement {
         if (!string.IsNullOrEmpty(ResultsFooter)) Text(dc, ResultsFooter, r.X + r.Width / 2, y + 1, 15, Soft, Semi, 1);
     }
 
-    void DrawStrip(DrawingContext dc) {
-        Rect t = StripRect();
-        PanelRect(dc, t);
+    // ---- module 2: the top panel ----
+    const double InfoH = 30, MidH = 104, StripH = 52, BarH = 30, Gap = 6;
+    // The W'bal gauge and the best efforts sit in the panel (left, under the info line) when shown with it.
+    public const double GaugeInW = 220, BestInW = 280, GaugesInH = MidH + Gap + StripH + Gap + BarH;
+    bool gaugesIn;
+    double GaugesInTop { get { return 14 + Gap + InfoH + Gap; } }
+    double GaugeZone { get { return gaugesIn ? (Show[11] ? GaugeInW + Gap : 0) + (Show[17] ? BestInW + Gap : 0) : 0; } }
+    // The bottom row: W'bal on the left, draft and / or braking on the right; one bar alone takes the whole row.
+    double RowY { get { return 14 + Gap + InfoH + Gap + MidH + Gap + StripH + Gap; } }
+    double RowL { get { return 14 + Gap + GaugeZone; } }
+    double RowR { get { return 14 + panelW - Gap; } }
+    bool AnyBar { get { return BarWbal || BarDraft || BarBrake; } }
+    Rect BarsRect() {
+        if (!BarDraft && !BarBrake) return Rect.Empty;
+        if (!BarWbal) return new Rect(RowL, RowY, RowR - RowL, BarH);
+        double w = BarDraft && BarBrake ? 430 : 215;
+        return new Rect(RowR - w, RowY, w, BarH);
+    }
+    void DrawPanel(DrawingContext dc) {
+        double X = 14, Y = 14, W = panelW;
+        // Opaque (user's choice): the game's own HUD no longer shows through the top panel.
+        PanelRect(dc, new Rect(X, Y, W, PanelH), PanelSolid);
+        Rect info = new Rect(X + Gap, Y + Gap, W - 2 * Gap, InfoH);
+        DrawInfo(dc, info);
+        // Stats | power, HR, cadence | gear or lap with the tactical choice.
+        double top = info.Bottom + Gap;
+        bool box = !string.IsNullOrEmpty(BoxValue) || !string.IsNullOrEmpty(BoxNote);
+        // With the gauges in, power / HR / cadence and the box are drawn smaller (same look, scaled).
+        double L = X + Gap + GaugeZone, mk = gaugesIn ? 330.0 / 430 : 1;
+        double boxW = box ? (gaugesIn ? 100 : 124) : 0, mainW = 430 * mk;
+        Rect stats = new Rect(L, top, X + W - Gap - L - mainW - Gap - (box ? boxW + Gap : 0), MidH);
+        DrawStatsIn(dc, stats);
+        Rect main = new Rect(stats.Right + Gap, top, mainW, MidH);
+        dc.PushTransform(new TranslateTransform(main.X, main.Y + (MidH - 104 * mk) / 2));
+        dc.PushTransform(new ScaleTransform(mk, mk));
+        dc.PushTransform(new TranslateTransform(-745, -74));
+        DrawMain(dc);
+        dc.Pop(); dc.Pop(); dc.Pop();
+        if (box) {
+            double bh = string.IsNullOrEmpty(BoxNote) ? 90 : 120;
+            dc.PushTransform(new TranslateTransform(main.Right + Gap, top));
+            dc.PushTransform(new ScaleTransform(boxW / 124, MidH / bh));
+            dc.PushTransform(new TranslateTransform(-380, -14));
+            DrawBox(dc);
+            dc.Pop(); dc.Pop(); dc.Pop();
+        }
+        // No bar at all: the strip takes their row too.
+        Rect strip = new Rect(L, main.Bottom + Gap, X + W - Gap - L, StripH + (AnyBar ? 0 : Gap + BarH));
+        DrawStripIn(dc, strip);
+        if (BarWbal) {
+            Rect bars = BarsRect();
+            DrawWbalIn(dc, new Rect(L, RowY, (bars.IsEmpty ? RowR : bars.X - Gap) - L, BarH));
+        }
+    }
+
+    // ---- module 17: best efforts of the last 30 days ----
+    // A bar per duration: filled to this ride's best in % of the 30-day best (gold at a new best), white mark = now.
+    const double BestH = 34 + 5 * 26 + 6;
+    static readonly Brush BestFill = B("#2F5BD6"), BestDark = B("#06103A");
+    // Same size always (user's choice), but muted while you are far from your bests: it lights up when an effort in
+    // progress passes 95 % of the 30-day best of its duration (that line highlighted), and a beaten best stays gold
+    // with NEW BEST for 30 s.
+    const double BestWake = 0.95;
+    readonly DateTime[] bestHold = new DateTime[5];
+    static readonly Brush BestHot = B("#2F5BD6", 110); static readonly Pen BestGoldPen = FrozenPen(B("#FFD54A"), 2, false);
+    void DrawBests(DrawingContext dc) {
+        double W = gaugesIn ? BestInW : 320 * WX(17), H = gaugesIn ? GaugesInH : BestH * HY(17), x0 = 14, y0 = 410;
+        DateTime t = DateTime.UtcNow;
+        bool[] hot = new bool[5], fresh = new bool[5];
+        bool awake = Editing;
+        for (int i = 0; i < 5; i++) {
+            double rf0 = BestRef != null && i < BestRef.Length ? BestRef[i] : 0, now0 = BestNow != null && i < BestNow.Length ? BestNow[i] : double.NaN;
+            if (BestRecord != null && i < BestRecord.Length && BestRecord[i]) bestHold[i] = t.AddSeconds(30);
+            fresh[i] = bestHold[i] > t;
+            hot[i] = fresh[i] || (!double.IsNaN(rf0) && rf0 > 0 && !double.IsNaN(now0) && now0 / rf0 >= BestWake);
+            awake |= hot[i];
+        }
+        PanelRect(dc, new Rect(x0, y0, W, H));
+        // A climb found (user): only the two efforts closest to their best, the next climb under them.
+        bool climb = ClimbInBanner && ClimbNear;
+        int[] rows = { 0, 1, 2, 3, 4 };
+        if (climb) {
+            double[] score = new double[5];
+            for (int i = 0; i < 5; i++) {
+                double rf1 = BestRef != null && i < BestRef.Length ? BestRef[i] : 0;
+                double rd1 = BestRide != null && i < BestRide.Length ? BestRide[i] : double.NaN, nw1 = BestNow != null && i < BestNow.Length ? BestNow[i] : double.NaN;
+                double best = Math.Max(double.IsNaN(rd1) ? 0 : rd1, double.IsNaN(nw1) ? 0 : nw1);
+                score[i] = fresh[i] ? 3 : hot[i] ? 2 : rf1 > 0 ? Math.Min(1.5, best / rf1) : -1;
+            }
+            int a = 0; for (int i = 1; i < 5; i++) if (score[i] > score[a]) a = i;
+            int b = a == 0 ? 1 : 0; for (int i = 0; i < 5; i++) if (i != a && score[i] > score[b]) b = i;
+            rows = new int[] { Math.Min(a, b), Math.Max(a, b) };
+        }
+        if (!awake) dc.PushOpacity(0.4);
+        Text(dc, "BEST EFFORTS", x0 + 10, y0 + 7, 13, Label, Bold);
+        Text(dc, "30 DAYS", x0 + 104, y0 + 8, 11, Soft, Semi);
+        if (!string.IsNullOrEmpty(BestNote)) Text(dc, BestNote, x0 + W - 10, y0 + 8, 11, Soft, Semi, 2, W - 170);
+        double rh = climb ? 26 : (H - 40) / 5, barX = x0 + 58, barW = Math.Max(40, W - 58 - 118);
+        for (int ri = 0; ri < rows.Length; ri++) {
+            int i = rows[ri];
+            double y = y0 + (climb ? 30 : 34) + ri * rh;
+            if (hot[i] && !Editing) dc.DrawRoundedRectangle(fresh[i] ? null : BestHot, fresh[i] ? BestGoldPen : null, new Rect(x0 + 4, y + 1, W - 8, rh - 2), 5, 5);
+            string lab = BestLabels != null && i < BestLabels.Length ? BestLabels[i] : "";
+            Text(dc, lab, x0 + 10, y + rh / 2 - 9, 13, Label, Bold, 0, 44);
+            Rect bar = new Rect(barX, y + rh / 2 - 8, barW, 16);
+            dc.DrawRoundedRectangle(Line, null, bar, 4, 4);
+            double rf = BestRef != null && i < BestRef.Length ? BestRef[i] : 0;
+            if (double.IsNaN(rf) || rf <= 0) { Text(dc, "--", x0 + W - 10, y + rh / 2 - 10, 15, Soft, Bold, 2); continue; }
+            double ride = BestRide[i], now = BestNow[i];
+            double rp = !double.IsNaN(ride) && ride > 0 ? ride / rf : 0;
+            bool gold = rp >= 0.995;
+            if (rp > 0) dc.DrawRoundedRectangle(gold ? Gold : BestFill, null, new Rect(bar.X, bar.Y, Math.Max(8, bar.Width * Math.Min(1, rp)), bar.Height), 4, 4);
+            if (rp > 0) Text(dc, Math.Round(ride).ToString("0", Inv) + " W  " + Math.Round(100 * rp).ToString("0", Inv) + " %", bar.X + 6, bar.Y, 12, gold ? BestDark : White, Bold, 0, bar.Width - 10);
+            if (!double.IsNaN(now) && now > 0) dc.DrawRectangle(White, null, new Rect(bar.X + Math.Max(0, bar.Width * Math.Min(1, now / rf) - 1.5), bar.Y - 3, 3, bar.Height + 6));
+            bool rec = BestRecord != null && i < BestRecord.Length && BestRecord[i];
+            Text(dc, Math.Round(rf).ToString("0", Inv) + " W", x0 + W - 52, y + rh / 2 - 11, 17, rec ? Gold : White, Bold, 2, 64);
+            string dt = fresh[i] ? "NEW BEST" : BestDate != null && i < BestDate.Length ? BestDate[i] : "";
+            Text(dc, dt, x0 + W - 10, y + rh / 2 - 7, fresh[i] ? 10 : 11, rec || fresh[i] ? Gold : Soft, fresh[i] ? Bold : Semi, 2, 46);
+        }
+        if (!awake) dc.Pop();
+        if (climb) DrawClimbIn(dc, new Rect(x0 + 4, y0 + 86, W - 8, H - 90), PanelDark);
+    }
+
+    // The game info line: the event, the race, the next point on the left; who you watch and the next event on the right.
+    void DrawInfo(DrawingContext dc, Rect b) {
+        PanelRect(dc, b, PanelDark);
+        bool editingSample = Editing && InfoValues.Length == 0 && string.IsNullOrEmpty(StripWatch) && string.IsNullOrEmpty(StripEvent);
+        string[] labs = editingSample ? new[] { "", "", "POS", "LAP", "NEXT POINT" } : InfoLabels;
+        string[] vals = editingSample ? new[] { "EVENT NAME", "SCRATCH RACE", "12 / 118", "1/3", "1.2 km" } : InfoValues;
+        // Right side first: it is never cut. At the far right, the menu button.
+        infoMenu = new Rect(b.Right - 3 - (b.Height - 4), b.Y + 2, b.Height - 4, b.Height - 4);
+        MenuIcon(dc, infoMenu);
+        infoShrink = new Rect(infoMenu.X - 6 - infoMenu.Width, infoMenu.Y, infoMenu.Width, infoMenu.Height);
+        ChevronIcon(dc, infoShrink, false);
+        double right = infoShrink.X - 12;
+        if (!string.IsNullOrEmpty(StripEvent)) right -= Text(dc, StripEvent, right, b.Y + 5, 15, Gold, Bold, 2, b.Width * 0.4) + 18;
+        if (!string.IsNullOrEmpty(StripWatch)) {
+            right -= Text(dc, StripWatch, right, b.Y + 4, 16, White, Bold, 2, b.Width * 0.3) + 6;
+            right -= Text(dc, "WATCHING", right, b.Y + 8, 12, Label, Bold, 2) + 18;
+        }
+        double x = b.X + 10;
+        for (int i = 0; i < vals.Length && i < labs.Length; i++) {
+            if (string.IsNullOrEmpty(vals[i])) continue;
+            FormattedText lf = string.IsNullOrEmpty(labs[i]) ? null : Ft(labs[i], 12, Label, Bold);
+            FormattedText vf = Ft(vals[i], i == 0 ? 16 : 15, White, i == 0 ? Black : Bold);
+            double need = (lf == null ? 0 : lf.WidthIncludingTrailingWhitespace + 5) + vf.WidthIncludingTrailingWhitespace;
+            if (x + need > right) break;
+            if (x > b.X + 10) { dc.DrawEllipse(Soft, null, new Point(x - 9, b.Y + b.Height / 2), 2, 2); }
+            if (lf != null) { dc.DrawText(lf, new Point(x, b.Y + 8)); x += lf.WidthIncludingTrailingWhitespace + 5; }
+            dc.DrawText(vf, new Point(x, b.Y + (i == 0 ? 4 : 5)));
+            x += vf.WidthIncludingTrailingWhitespace + 18;
+        }
+    }
+
+    // The stats chosen (empty places left out), on two rows (one row for 1 or 2): fewer stats, wider cells.
+    void DrawStatsIn(DrawingContext dc, Rect r) {
+        PanelRect(dc, r, PanelDark);
+        List<int> used = new List<int>();
+        for (int i = 0; i < StatLabels.Length && i < 8; i++) if (!string.IsNullOrEmpty(StatLabels[i])) used.Add(i);
+        if (used.Count == 0) return;
+        int rows = used.Count <= 2 ? 1 : 2, cols = (used.Count + rows - 1) / rows;
+        double cw = r.Width / cols, rh = r.Height / rows, vs = rows == 1 ? 42 : 30, ls = rows == 1 ? 14 : 13;
+        for (int k = 0; k < used.Count; k++) {
+            int i = used[k], col = k % cols, row = k / cols;
+            double x = r.X + col * cw, y = r.Y + row * rh;
+            if (col > 0) dc.DrawRectangle(Line, null, new Rect(x, y + 8, 1, rh - 16));
+            if (row > 0 && col == 0) dc.DrawRectangle(Line, null, new Rect(r.X + 6, y, r.Width - 12, 1));
+            Text(dc, StatLabels[i], x + 10, y + 5, ls, Label, Bold, 0, cw - 20);
+            ValueUnit(dc, StatValues[i], StatUnits[i], x + cw - 10, y + rh - (rows == 1 ? 12 : 6), vs, White, 2, cw - 20);
+        }
+    }
+
+    void DrawStripIn(DrawingContext dc, Rect t) {
+        PanelRect(dc, t, PanelDark);
         int n = StripCount, k = 0;
         double cw = t.Width / n;
+        // Values centred when the strip is taller (no bars under it).
+        t = new Rect(t.X, t.Y + (t.Height - StripH) / 2, t.Width, StripH);
         for (int i = 0; i < StripLabels.Length; i++) {
             if (string.IsNullOrEmpty(StripLabels[i])) continue;
             double x = t.X + k * cw;
             if (k > 0) dc.DrawRectangle(Line, null, new Rect(x, t.Y + 8, 1, t.Height - 16));
             Text(dc, StripLabels[i], x + 10, t.Y + 3, 13, Label, Bold, 0, cw - 14);
-            ValueUnit(dc, StripValues[i], StripUnits[i], x + 10, t.Y + 48, 28, White, 0, cw - 16);
+            ValueUnit(dc, StripValues[i], StripUnits[i], x + 10, t.Y + 45, 28, White, 0, cw - 16);
             k++;
         }
-        if (HasStripBar) {
-            Rect b = StripBarRect();
-            PanelRect(dc, b, PanelDark);
-            bool both = !string.IsNullOrEmpty(StripWatch) && !string.IsNullOrEmpty(StripEvent);
-            if (!string.IsNullOrEmpty(StripWatch)) {
-                double x = b.X + 10;
-                x += Text(dc, "WATCHING", x, b.Y + 4, 12, Label, Bold) + 6;
-                Text(dc, StripWatch, x, b.Y + 2, 15, Gold, Bold, 0, (both ? b.Width * 0.5 : b.Width - 20) - (x - b.X));
-            }
-            if (!string.IsNullOrEmpty(StripEvent)) {
-                if (both) Text(dc, StripEvent, b.Right - 10, b.Y + 3, 14, Soft, Semi, 2, b.Width * 0.46);
-                else Text(dc, StripEvent, b.X + b.Width / 2, b.Y + 3, 14, Soft, Semi, 1, b.Width - 20);
-            }
-        }
+    }
+
+    void DrawWbalIn(DrawingContext dc, Rect b) {
+        PanelRect(dc, b, PanelDark);
+        Text(dc, "W'BAL", b.X + 10, b.Y + 6, 14, Label, Bold);
+        if (double.IsNaN(WbalPct)) { Text(dc, "--", b.Right - 10, b.Y + 4, 16, Soft, Bold, 2); return; }
+        Rect bar = new Rect(b.X + 64, b.Y + 8, Math.Max(40, b.Width - 64 - 160), 14);
+        dc.DrawRoundedRectangle(Line, null, bar, 7, 7);
+        double p = Math.Max(0, Math.Min(100, WbalPct));
+        Brush wb = p >= 50 ? B("#68DF31") : p >= 25 ? B("#E7C03F") : p >= 10 ? B("#EF8A52") : B("#FF3B30");
+        if (p > 0) dc.DrawRoundedRectangle(wb, null, new Rect(bar.X, bar.Y, Math.Max(bar.Height, bar.Width * p / 100), bar.Height), 7, 7);
+        Text(dc, WbalText, b.Right - 10, b.Y + 4, 16, White, Bold, 2, 150);
     }
 
     void DrawMain(DrawingContext dc) {
@@ -1467,36 +2360,41 @@ public sealed class TpvHud : FrameworkElement {
     }
     void RedrawDraftBar() {
         using (DrawingContext dc = barLayer.RenderOpen()) {
-            if (!Show[16] || ActualWidth < 100 || ActualHeight < 100) return;
+            if (!Show[2] || (Waiting && !Editing) || Shrunk || ActualWidth < 100 || ActualHeight < 100) return;
+            Rect r = BarsRect();
+            if (r.IsEmpty) return;
             dc.PushOpacity(Live || Editing ? 1 : 0.55);
-            dc.PushTransform(new MatrixTransform(mat[16]));
-            DrawDraftBar(dc);
+            dc.PushTransform(new MatrixTransform(mat[2]));
+            DrawDraftBar(dc, r);
             dc.Pop(); dc.Pop();
         }
     }
     // Orange with no shelter, yellow at 25 %, lime at 50 %, green from 75 % (as on the draft dial).
     static readonly Brush[] DraftTone = { B("#EF8A52"), B("#E7C03F"), B("#B4DC38"), B("#68DF31") };
     static readonly Brush BrakeRed = B("#FF3B30");
-    void DrawDraftBar(DrawingContext dc) {
-        Rect b = new Rect(745, 220, 430, 30);
-        PanelRect(dc, b);
-        // Draft, left half.
-        Text(dc, "DRAFT", b.X + 10, b.Y + 6, 14, Label, Bold);
-        Rect bar = new Rect(b.X + 64, b.Y + 8, 92, 14);
+    void DrawDraftBar(DrawingContext dc, Rect b) {
+        PanelRect(dc, b, PanelDark);
+        Rect dr = b, br = b;
+        if (BarDraft && BarBrake) { dr = new Rect(b.X, b.Y, b.Width / 2, b.Height); br = new Rect(dr.Right, b.Y, b.Width / 2, b.Height); dc.DrawRectangle(Line, null, new Rect(dr.Right, b.Y + 6, 1, b.Height - 12)); }
+        if (BarDraft) {
+            double dp = double.IsNaN(barDraft) ? 0 : Math.Max(0, Math.Min(100, barDraft));
+            Brush db = DraftTone[dp >= 75 ? 3 : dp >= 50 ? 2 : dp >= 25 ? 1 : 0];
+            BarSegment(dc, dr, "DRAFT", dp > 0.5 ? dp : 0, db, double.IsNaN(barDraft) ? "--" : Math.Round(dp).ToString(Inv) + " %", double.IsNaN(barDraft) ? Soft : db);
+        }
+        if (BarBrake) {
+            // The game's braking strength (ON / OFF when it is only guessed).
+            double kp = Math.Max(0, Math.Min(100, barBrake));
+            bool on = kp > 0.5;
+            BarSegment(dc, br, "BRAKE", on ? (barEstimated ? 100 : kp) : 0, BrakeRed, on ? (barEstimated ? "ON" : Math.Round(kp).ToString(Inv) + " %") : "OFF", on ? BrakeRed : Soft);
+        }
+    }
+    // Label, bar filled to pct, value at the right.
+    void BarSegment(DrawingContext dc, Rect s, string label, double pct, Brush fill, string value, Brush valueBrush) {
+        Text(dc, label, s.X + 10, s.Y + 6, 14, Label, Bold);
+        Rect bar = new Rect(s.X + 66, s.Y + 8, Math.Max(30, s.Width - 66 - 70), 14);
         dc.DrawRoundedRectangle(Line, null, bar, 7, 7);
-        double dp = double.IsNaN(barDraft) ? 0 : Math.Max(0, Math.Min(100, barDraft));
-        Brush db = DraftTone[dp >= 75 ? 3 : dp >= 50 ? 2 : dp >= 25 ? 1 : 0];
-        if (dp > 0.5) dc.DrawRoundedRectangle(db, null, new Rect(bar.X, bar.Y, Math.Max(bar.Height, bar.Width * dp / 100), bar.Height), 7, 7);
-        Text(dc, double.IsNaN(barDraft) ? "--" : Math.Round(dp).ToString(Inv) + " %", b.X + 210, b.Y + 4, 16, double.IsNaN(barDraft) ? Soft : db, Bold, 2, 52);
-        dc.DrawRectangle(Line, null, new Rect(b.X + 216, b.Y + 6, 1, b.Height - 12));
-        // Braking, right half: the game's braking strength (ON / OFF when it is only guessed).
-        Text(dc, "BRAKE", b.X + 226, b.Y + 6, 14, Label, Bold);
-        Rect bb = new Rect(b.X + 282, b.Y + 8, 92, 14);
-        dc.DrawRoundedRectangle(Line, null, bb, 7, 7);
-        double kp = Math.Max(0, Math.Min(100, barBrake));
-        bool on = kp > 0.5;
-        if (on) dc.DrawRoundedRectangle(BrakeRed, null, new Rect(bb.X, bb.Y, barEstimated ? bb.Width : Math.Max(bb.Height, bb.Width * kp / 100), bb.Height), 7, 7);
-        Text(dc, on ? (barEstimated ? "ON" : Math.Round(kp).ToString(Inv) + " %") : "OFF", b.Right - 10, b.Y + 4, 16, on ? BrakeRed : Soft, Bold, 2, 52);
+        if (pct > 0) dc.DrawRoundedRectangle(fill, null, new Rect(bar.X, bar.Y, Math.Max(bar.Height, bar.Width * pct / 100), bar.Height), 7, 7);
+        Text(dc, value, s.Right - 10, s.Y + 4, 16, valueBrush, Bold, 2, 60);
     }
 
     void DrawWbal(DrawingContext dc) {
@@ -1636,26 +2534,128 @@ public sealed class TpvHud : FrameworkElement {
         Text(dc, s, x + 1.5, y + 1.5, size, TextShadow, t, align, maxWidth);
         return Text(dc, s, x, y, size, b, t, align, maxWidth);
     }
+    // Compact since 2026-12-10 (user: too wide and imposing): narrower, lower rows, lighter panel; still the rider at
+    // the front of each group (the game's "leader"). Right edge just left of the game's own Nearest Riders list.
+    static readonly Brush GroupsPanel = B("#0B1A52", 165);
+    // Short texts (user: limit the characters): "W. Shannon", 14 characters at most.
+    static string ShortName(string n) {
+        if (string.IsNullOrEmpty(n)) return n;
+        n = n.Trim();
+        if (n.Length > 12) {
+            string[] w = n.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            if (w.Length > 1) n = w[0].Substring(0, 1) + ". " + w[w.Length - 1];
+        }
+        return n.Length > 14 ? n.Substring(0, 13) + "\u2026" : n;
+    }
+    // The trend as the change of the gap per minute: "-2.4 s/min" closing / coming, "+1.1 s/min" pulling away /
+    // dropping, "=" stable (the colour still says good or bad).
+    static string ShortTrend(string t) {
+        if (string.IsNullOrEmpty(t)) return t;
+        if (t == "stable") return "= stable";
+        System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(t, @"^(closing|coming|pulling away|dropping)\s+([\d.]+)");
+        if (!m.Success) return t;
+        bool shrinking = m.Groups[1].Value == "closing" || m.Groups[1].Value == "coming";
+        return (shrinking ? "\u2212" : "+") + m.Groups[2].Value + " s/min";
+    }
+    // ---- next climb (module 18): before it, how far its foot is; on it, what is left; a profile coloured by slope ----
+    static readonly Brush[] ClimbBrush = { B("#68DF31"), B("#FFD54A"), B("#EF8A52"), B("#E5484D"), B("#A23BEC") };
+    static Brush SlopeBrush(double s) { return s < 3 ? ClimbBrush[0] : s < 6 ? ClimbBrush[1] : s < 9 ? ClimbBrush[2] : s < 12 ? ClimbBrush[3] : ClimbBrush[4]; }
+    static string ClimbKm(double m) { return m < 1000 ? (Math.Round(m / 10) * 10).ToString("0", Inv) + " m" : (m / 1000).ToString("0.0", Inv) + " km"; }
+    // In the banner (user): under the best efforts, only while a climb is found; else its own module at the bottom left.
+    bool ClimbInBanner { get { return gaugesIn && Show[17] && Show[18]; } }
+    // Shown only from 1 km before its foot (user), and while on it.
+    const double ClimbShowFrom = 1000;
+    bool ClimbNear { get { return ClimbOn && (ClimbIn || ClimbDist <= ClimbShowFrom); } }
+    void DrawClimb(DrawingContext dc) {
+        if (ClimbInBanner || (!ClimbNear && !Editing)) return;
+        DrawClimbIn(dc, new Rect(14, 868, 300, 128), Panel);
+    }
+    void DrawClimbIn(DrawingContext dc, Rect R, Brush bg) {
+        bool sample = !ClimbNear;
+        double k = R.Height / 128;
+        double[] sl = sample ? new double[] { 2, 4, 5, 7, 6, 9, 11, 8, 6, 4 } : (ClimbSlopes ?? new double[0]);
+        bool inIt = !sample && ClimbIn, alert = !sample && !ClimbIn && ClimbDist <= 500;
+        dc.DrawRoundedRectangle(alert ? Mine : bg, null, R, 8 * k, 8 * k);
+        double x0 = R.X + 12 * k, xr = R.Right - 12 * k;
+        Text(dc, inIt ? "CLIMBING" : "NEXT CLIMB", x0, R.Y + 10 * k, 14 * k, alert ? White : Label, Bold);
+        string head = sample ? "IN 2.3 km" : inIt ? ClimbKm(ClimbLen) + " TO TOP" : "IN " + ClimbKm(ClimbDist);
+        Text(dc, head, xr, R.Y + 3 * k, 22 * k, White, Bold, 2, R.Width * 0.6);
+        string sub = sample ? "1.8 km · 6.4 % · +115 m"
+            : inIt ? "+" + ClimbGain.ToString("0", Inv) + " m left · avg " + ClimbAvg.ToString("0.0", Inv) + " %"
+            : ClimbKm(ClimbLen) + " · " + ClimbAvg.ToString("0.0", Inv) + " % · +" + ClimbGain.ToString("0", Inv) + " m";
+        Text(dc, sub, x0, R.Y + 33 * k, 18 * k, White, Bold, 0, xr - x0);
+        Rect P = new Rect(x0, R.Y + 60 * k, xr - x0, 40 * k);
+        int n = sl.Length;
+        if (n > 0) {
+            double[] el = new double[n + 1];
+            for (int i = 0; i < n; i++) el[i + 1] = el[i] + Math.Max(0, sl[i]);
+            double top = Math.Max(1e-6, el[n]), bw = P.Width / n;
+            double doneX = sample ? P.X + P.Width * 0.35 : P.X + P.Width * Math.Max(0, Math.Min(1, ClimbDone / (n * ClimbStep)));
+            bool mark = inIt || sample;
+            for (int i = 0; i < n; i++) {
+                double xa = P.X + i * bw, xb = Math.Min(P.Right, xa + bw + 0.6);
+                double ya = P.Bottom - 4 - (P.Height - 4) * el[i] / top, yb = P.Bottom - 4 - (P.Height - 4) * el[i + 1] / top;
+                StreamGeometry g = new StreamGeometry();
+                using (StreamGeometryContext c = g.Open()) {
+                    c.BeginFigure(new Point(xa, P.Bottom), true, true);
+                    c.LineTo(new Point(xa, ya), false, false); c.LineTo(new Point(xb, yb), false, false); c.LineTo(new Point(xb, P.Bottom), false, false);
+                }
+                g.Freeze();
+                bool past = mark && xa + bw <= doneX;
+                if (past) dc.PushOpacity(0.35);
+                dc.DrawGeometry(SlopeBrush(sl[i]), null, g);
+                if (past) dc.Pop();
+            }
+            if (mark) dc.DrawRectangle(White, null, new Rect(doneX - 1, P.Y - 2, 2, P.Height + 2));
+        }
+        double ty = R.Y + 104 * k, fs = 15 * k;
+        if (inIt) { if (!double.IsNaN(ClimbNext)) Text(dc, "NEXT 200 m  " + ClimbNext.ToString("0", Inv) + " %", x0, ty, fs, SlopeBrush(ClimbNext), Bold); }
+        else { double mx = sample ? 11 : ClimbMax; Text(dc, "MAX " + mx.ToString("0", Inv) + " %", x0, ty, fs, SlopeBrush(mx), Bold); }
+        double eta = sample ? 400 : ClimbEta, wt = sample ? 285 : ClimbWatts;
+        if (!double.IsNaN(eta) && eta > 0) {
+            int sec = (int)Math.Round(eta);
+            Text(dc, "~" + (sec / 60) + ":" + (sec % 60).ToString("00") + (wt > 0 ? " @ " + wt.ToString("0", Inv) + " W" : ""), xr, ty, fs, Soft, Bold, 2);
+        }
+    }
+
     void DrawGroups(DrawingContext dc) {
         if (groups.Count == 0) return;
-        double top = 372, rowH = Math.Min(70, 440.0 / groups.Count) * HY(7), bx = 1452, bw = 54, bh = Math.Min(48, rowH - 10);
-        double panelX = 1262, panelW = bx + bw + 112 - panelX;
+        // Narrow and tall (user): name, front rider, gap and trend each on their own short line.
+        const double TW = 140, bw = 54, labW = 74;
+        double top = 372, rowH = Math.Min(104, 560.0 / groups.Count) * HY(7), bx = 1622 - 2 - labW - 6 - bw, bh = Math.Min(50, rowH - 10);
+        // Rows closer together (more groups, or a lower height chosen): the texts shrink with them, never overlap.
+        double fk = Math.Max(0.55, Math.Min(1, rowH / 92.0));
+        // Background only behind the texts (user): one snug box per text block, no big panel.
         if (!string.IsNullOrEmpty(GroupsTop)) {
-            TextS(dc, GroupsTop, bx - 12, top - 34, 18, White, Bold, 2);
+            double gw = Ft(GroupsTop, 19, White, Bold).WidthIncludingTrailingWhitespace;
+            dc.DrawRoundedRectangle(GroupsPanel, null, new Rect(bx - 10 - gw - 7, top - 34, gw + 14, 30), 6, 6);
+            TextS(dc, GroupsTop, bx - 10, top - 31, 19, White, Bold, 2);
         }
-        dc.DrawRectangle(B("#FFFFFF", 120), null, new Rect(bx + bw / 2 - 1, top + bh / 2, 2, rowH * (groups.Count - 1)));
+        dc.DrawRectangle(B("#FFFFFF", 110), null, new Rect(bx + bw / 2 - 1, top + bh / 2, 2, rowH * (groups.Count - 1)));
         for (int i = 0; i < groups.Count; i++) {
             GroupRow g = groups[i];
-            double y = top + i * rowH;
+            double y = top + i * rowH, ty = y;
             dc.DrawRoundedRectangle(g.Mine ? Mine : Box, new Pen(B("#000000", 120), 1), new Rect(bx, y, bw, bh), 5, 5);
-            Text(dc, g.Size.ToString(Inv), bx + bw / 2, y + bh / 2 - 15, 24, White, Bold, 1, bw - 6);
-            TextS(dc, g.Label, bx - 12, y + 1, 18, White, Bold, 2, 150);
-            TextS(dc, g.Sub, bx - 12, y + 23, 17, Soft, Semi, 2, 150);
-            if (!string.IsNullOrEmpty(g.Trend)) TextS(dc, g.Trend, bx - 12, y + 43, 15, g.Tone == 1 ? Mate : g.Tone == 2 ? Faster : Soft, Bold, 2, 170);
+            double nk = Math.Min(1, bh / 50);
+            {
+                string ln = string.IsNullOrEmpty(g.Leader) ? "" : ShortName(g.Leader), tr = string.IsNullOrEmpty(g.Trend) ? "" : ShortTrend(g.Trend);
+                double mw = Ft(g.Label ?? "", 21 * fk, White, Bold).WidthIncludingTrailingWhitespace;
+                if (ln != "") mw = Math.Max(mw, Ft(ln, 17 * fk, White, Semi).WidthIncludingTrailingWhitespace);
+                mw = Math.Max(mw, Ft(g.Sub ?? "", 17 * fk, Soft, Bold).WidthIncludingTrailingWhitespace);
+                if (tr != "") mw = Math.Max(mw, Ft(tr, 15 * fk, Soft, Bold).WidthIncludingTrailingWhitespace);
+                mw = Math.Min(TW, mw);
+                double th = (24 + (ln != "" ? 20 : 0) + 20 + (tr != "" ? 18 : 0)) * fk;
+                dc.DrawRoundedRectangle(GroupsPanel, null, new Rect(bx - 10 - mw - 7, y - 3, mw + 14, th + 4), 6, 6);
+            }
+            Text(dc, g.Size.ToString(Inv), bx + bw / 2, y + bh / 2 - 17 * nk, 28 * nk, White, Bold, 1, bw - 4);
+            TextS(dc, g.Label, bx - 10, ty, 21 * fk, White, Bold, 2, TW); ty += 24 * fk;
+            if (!string.IsNullOrEmpty(g.Leader)) { TextS(dc, ShortName(g.Leader), bx - 10, ty, 17 * fk, White, Semi, 2, TW); ty += 20 * fk; }
+            TextS(dc, g.Sub, bx - 10, ty, 17 * fk, Soft, Bold, 2, TW); ty += 20 * fk;
+            if (!string.IsNullOrEmpty(g.Trend)) TextS(dc, ShortTrend(g.Trend), bx - 10, ty, 15 * fk, g.Tone == 1 ? Mate : g.Tone == 2 ? Faster : Soft, Bold, 2, TW);
             if (!string.IsNullOrEmpty(g.After) && i < groups.Count - 1) {
-                Rect lab = new Rect(bx + bw + 10, y + bh + (rowH - bh) / 2 - 12, 92, 26);
-                dc.DrawRoundedRectangle(Panel, null, lab, 5, 5);
-                Text(dc, g.After, lab.X + lab.Width / 2, lab.Y + 2, 17, White, Bold, 1, 88);
+                Rect lab = new Rect(bx + bw + 6, y + bh + (rowH - bh) / 2 - 13, labW, 26);
+                dc.DrawRoundedRectangle(PanelDark, null, lab, 5, 5);
+                Text(dc, g.After, lab.X + labW / 2, lab.Y + 3, 16, White, Bold, 1, labW - 4);
             }
         }
     }
